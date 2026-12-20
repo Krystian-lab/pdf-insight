@@ -21,10 +21,16 @@ gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
 # Rejestr obrazów
 gcloud artifacts repositories create pdf-insight --repository-format=docker --location=$REGION
 
-# Klucz Gemini (https://aistudio.google.com/apikey) — tylko w Secret Manager
-printf '%s' 'WKLEJ_KLUCZ' | gcloud secrets create gemini-api-key --data-file=-
+# Klucz Gemini (https://aistudio.google.com/apikey) — tylko w Secret Manager.
+# read -s: klucz nie pojawia się na ekranie ani w historii poleceń.
+read -rsp "Wklej klucz Gemini i naciśnij Enter: " GEMINI_KEY; echo
+printf '%s' "$GEMINI_KEY" | gcloud secrets create gemini-api-key --data-file=- --replication-policy=automatic
+unset GEMINI_KEY
+
+# Konto, na którym działa backend — dostęp wyłącznie do tego jednego sekretu
+gcloud iam service-accounts create pdf-insight-runtime --display-name="PDF Insight API (runtime)"
 gcloud secrets add-iam-policy-binding gemini-api-key \
-  --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
+  --member="serviceAccount:pdf-insight-runtime@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role=roles/secretmanager.secretAccessor
 
 # Konto serwisowe dla GitHub Actions — minimalne role
