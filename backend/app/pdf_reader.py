@@ -170,8 +170,10 @@ def _run_ocr(
                 log.warning("OCR strony %s nieudany: %s", n, type(exc).__name__)
                 timed_out.append(n)
                 continue
-            if len(text.strip()) < settings.ocr_min_page_chars:
-                continue  # naprawdę pusta strona (np. separator) — nic do raportowania
+            # ocr_min_page_chars decyduje tylko, czy uruchomić OCR. Krótka strona ze skanu
+            # (np. same podpisy) to wciąż treść — pomijamy jedynie strony bez liter i cyfr.
+            if _alnum_count(text) < _MIN_OCR_ALNUM:
+                continue
             texts[n] = text
             result.ocr_pages.append(n)
             if conf < 60:
@@ -191,6 +193,13 @@ def _run_ocr(
             f"Strony {_pages(skipped)} pominięto (limit OCR: {settings.ocr_max_pages} stron / "
             f"{settings.ocr_time_budget_s:.0f} s)."
         )
+
+
+_MIN_OCR_ALNUM = 3
+
+
+def _alnum_count(text: str) -> int:
+    return sum(ch.isalnum() for ch in text)
 
 
 def _pages(numbers: list[int]) -> str:

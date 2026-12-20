@@ -85,3 +85,18 @@ def test_ocr_page_limit(settings: Settings) -> None:
     result = extract_pdf(pdf, settings)
     assert result.ocr_pages == [1]
     assert result.skipped_pages == [2]
+
+
+@needs_tesseract
+def test_short_scanned_page_is_kept(settings: Settings) -> None:
+    pdf = make_pdf([TEXT, "PODPISY"], image_pages=frozenset({2}))
+    result = extract_pdf(pdf, settings)
+    assert result.ocr_pages == [2]
+
+
+@needs_tesseract
+def test_blank_scanned_page_is_ignored(settings: Settings) -> None:
+    pdf = make_pdf([TEXT, ""], image_pages=frozenset({2}))
+    result = extract_pdf(pdf, settings)
+    assert result.ocr_pages == []
+    assert [p.number for p in result.pages] == [1]
