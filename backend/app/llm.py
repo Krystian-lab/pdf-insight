@@ -54,6 +54,10 @@ does not change it).
 raport (report/analysis), inne (anything else).
 - Pages marked "— OCR" were read from a scan and may contain recognition errors; use them, \
 but do not "fix" numbers you cannot read clearly.
+- Annexes, amendments and appendices (including pages read by OCR) are part of the \
+document and often CHANGE earlier terms. Their new amounts, dates and conditions are among \
+the most important facts: always include them in amounts/dates and mention the change in \
+keyPoints (e.g. "Annex no. 1 raises the monthly fee from X to Y from <date>").
 - Entities: organizations = companies and institutions; people = full names of real persons \
 mentioned (in nominative case, deduplicated)."""
 
@@ -65,7 +69,9 @@ return a JSON object with a short summary and structured data.
 - summary: 3 to 5 complete sentences describing what the document is, who the parties are and \
 the most important facts (amounts, dates, obligations).
 - keyPoints: 3 to 7 short, concrete facts.
-- amounts: the most important monetary amounts (max 25), each with a short context.
+- amounts: the most important monetary amounts (max 25), each with a short context. If there \
+are more, drop derived ones (VAT, gross equivalents, per-instalment splits) before dropping \
+amounts from annexes or amendments.
 - dates: the most important dates (max 25), each with a short context.
 - keywords: 3 to 10 keywords.
 - document.title: the document's own title if it has one, otherwise null.
