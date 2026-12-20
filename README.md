@@ -24,7 +24,7 @@ Aplikacja webowa, która wczytuje PDF, tworzy jego krótkie podsumowanie i zamie
 ## Architektura
 
 ```
-React SPA (GitHub Pages) ──POST /api/analyze──▶ FastAPI (Cloud Run) ──▶ Gemini 2.5 Flash
+React SPA (GitHub Pages) ──POST /api/analyze──▶ FastAPI (Cloud Run) ──▶ Gemini 3.5 Flash-Lite
                                                  │  PyMuPDF + Tesseract     (klucz w Secret Manager)
                                                  └─ walidacja Pydantic, retry, post-processing
 ```
@@ -40,7 +40,7 @@ Pełny opis i uzasadnienia: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Najwa�
 
 - **Backend w Pythonie na Cloud Run** — GitHub Pages hostuje tylko statyczne pliki, a klucz API musi zostać na serwerze. Cloud Run ma darmowy limit i krótki cold start (Render Free usypia na ~50 s, co łamie wymóg < 30 s). Frontend dodatkowo „budzi" backend przy wejściu na stronę.
 - **Ekstrakcja i OCR na serwerze** — jedna ścieżka dla tekstu i skanów; do modelu zawsze trafia sam tekst, więc ochrona przed prompt injection i kontrola kwot działają tak samo dla stron ze skanu.
-- **Gemini 2.5 Flash + structured output** (`response_json_schema`) — darmowy plan, duży kontekst, model nie może zwrócić prozy. Przy limicie/przeciążeniu automatyczny fallback na `gemini-2.5-flash-lite`.
+- **Gemini 3.5 Flash-Lite + structured output** (`response_json_schema`, `thinking_level=minimal`) — darmowy plan, model nie może zwrócić prozy. Na pliku testowym: ok. 5–8 s (pełny Flash: ~23 s, za blisko limitu 30 s). Przy przeciążeniu (503) jedno ponowienie po 1,5 s, potem fallback na `gemini-3.5-flash`. (`gemini-2.5-flash` nie jest już dostępny dla nowych kont.)
 - **`fileName` i `pages` ustala kod**, nie model.
 - **Dwie warstwy walidacji** z tymi samymi regułami (w tym licznik zdań odporny na „ul.", „A. Kowalczyk", „12.03.2026 r.") i wspólnymi fixtures.
 - **Kontrola ugruntowania**: każda kwota jest szukana w tekście źródłowym (także w formatach `184 500,00`, `12,300.00`, `4,2 mln`); brak dopasowania → ostrzeżenie w `meta.warnings`.
@@ -90,7 +90,8 @@ cd frontend && npm run lint && npm run typecheck && npm test
 | Backend (`backend/.env`) | Domyślnie | Opis |
 |---|---|---|
 | `GEMINI_API_KEY` | — | klucz API (sekret) |
-| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | `gemini-2.5-flash` / `gemini-2.5-flash-lite` | modele |
+| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` / `gemini-3.5-flash` | modele |
+| `GEMINI_THINKING_LEVEL` | `minimal` | poziom „myślenia” modelu (wpływa na czas) |
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | dozwolone originy, oddzielone przecinkami |
 | `RATE_LIMIT_PER_IP` | `5/minute;30/day` | limit na IP |
 | `GLOBAL_DAILY_LIMIT` | `200` | limit analiz na dobę (na instancję) |

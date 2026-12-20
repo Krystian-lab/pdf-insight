@@ -113,7 +113,7 @@ Oczekiwany `document.type` = `umowa`, `title` ≈ „Umowa ramowa nr 14/2026 o w
 | # | Pytanie | Decyzja |
 |---|---|---|
 | Q1 | Hosting backendu Python | ✅ **Google Cloud Run** (sekrety w Secret Manager; limit żądania 32 MB > 10 MB pliku). |
-| Q2 | LLM | ✅ **Gemini 2.5 Flash** (darmowy tier, JSON Schema output, obrazy). |
+| Q2 | LLM | ✅ **Gemini 3.5 Flash** (darmowy tier, JSON Schema output, obrazy). |
 | Q3 | Gdzie ekstrakcja tekstu | ✅ **Backend (PyMuPDF)** — skoro robimy OCR, cały PDF i tak musi trafić do jednego miejsca, które umie renderować strony. Front wysyła plik (`multipart/form-data`), nie potrzebuje pdf.js ani jego workera. |
 | Q4 | Zakres poza MUST | ✅ **F-08 + F-09 + F-10** (wszystkie). |
 | Q5 | Nazwa repo / konto GitHub | ⏳ potrzebne przed deployem (`base` w Vite, CORS). |

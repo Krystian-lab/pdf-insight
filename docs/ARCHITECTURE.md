@@ -18,7 +18,7 @@ flowchart LR
       SM[(Secret Manager<br/>GEMINI_API_KEY)]
       SM -.env.-> BE
     end
-    BE -->|tekst + obrazy stron bez tekstu<br/>JSON Schema output| LLM[Gemini 2.5 Flash]
+    BE -->|tekst (także z OCR)<br/>JSON Schema output| LLM[Gemini 3.5 Flash-Lite]
     FE <-->|historia| LS[(localStorage)]
 ```
 
@@ -71,7 +71,7 @@ pdf-insight/
   "document": { ... }, "summary": "...", "keyPoints": [...], "entities": {...},
   "amounts": [...], "dates": [...], "keywords": [...],      // dokładnie schemat z briefu
   "meta": {                                                 // pole DODANE (brief na to pozwala)
-    "model": "gemini-2.5-flash",
+    "model": "gemini-3.5-flash-lite",
     "ocrPages": [11],          // strony odczytane jako obraz
     "skippedPages": [],        // strony bez tekstu ponad limit OCR
     "chunks": 1,               // >1 = tryb długiego dokumentu
@@ -129,7 +129,7 @@ flowchart TD
   - Obraz Dockera: `apt install tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng` (+~40 MB, cold start nieco dłuższy — łagodzi go rozgrzewanie z §5).
 - **`fileName` i `pages`** nadpisuje kod (z uploadu i PyMuPDF) — model ich nie ustala.
 - **Map-reduce (F-08)** — w MAP model wyciąga tylko listy (entities, amounts, dates, keywords) + 2–3 zdania streszczenia fragmentu. Listy scalane są **deterministycznie w kodzie** (deduplikacja), a REDUCE (LLM) dostaje tylko streszczenia fragmentów → mniej tokenów, mniej halucynacji. Fragmenty cięte na granicach stron.
-- **Budżet czasu** — timeout pojedynczego wywołania 25 s, całości 50 s; `thinking_budget` ograniczony (Flash domyślnie „myśli", co wydłuża odpowiedź). Cel dla pliku testowego: **< 15 s**.
+- **Budżet czasu** — timeout pojedynczego wywołania 25 s, całości 50 s; `thinking_level=minimal`. Zmierzone na pliku testowym: Flash-Lite 5–8 s, Flash ~23 s → model główny to Flash-Lite.
 
 ### Walidacja (F-04) — dwie warstwy
 
@@ -169,7 +169,7 @@ Zgodność obu walidatorów pilnują wspólne pliki `shared/fixtures/{valid,inva
 > ⚠ **Darmowy tier Gemini**: Google może używać danych z darmowego API do ulepszania produktów. Informacja w UI musi to mówić wprost (wymóg „Informacja, że plik trafia do API AI").
 
 ### Limity darmowego tieru (ryzyko)
-Gemini 2.5 Flash free: ok. **10 żądań/min, 250/dzień** (limity Google zmieniają się — sprawdzimy aktualne przy wdrożeniu). Plik testowy = 1 żądanie; map-reduce = do 5. Przy `429` od Gemini → automatyczny fallback na **`gemini-2.5-flash-lite`** (wyższe limity), dalej `503 AI_UNAVAILABLE`. Model w zmiennej środowiskowej.
+Limity darmowego planu zmieniają się — sprawdzić aktualne w AI Studio. Plik testowy = 1 żądanie; map-reduce = do 5. Kolejność prób: `gemini-3.5-flash-lite` → (tylko przy 500/503) ponowienie po 1,5 s → `gemini-3.5-flash` (także przy 404 i 429) → `503 AI_UNAVAILABLE`. Modele w zmiennych środowiskowych. (`gemini-2.5-flash` z pierwotnego planu nie jest już dostępny dla nowych kont.)
 
 ## 5. Frontend
 
