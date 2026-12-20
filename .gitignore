@@ -25,3 +25,6 @@ Thumbs.db
 
 # Lokalna konfiguracja narzędzi
 .claude/
+
+# wyniki lokalnych pomiarów jakości
+scripts/quality/last_run.json
