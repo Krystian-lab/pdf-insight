@@ -14,7 +14,7 @@ flowchart LR
     end
     FE -->|POST /api/analyze<br/>multipart| BE
     subgraph GCP[Google Cloud Run]
-      BE[FastAPI<br/>Python 3.12]
+      BE[FastAPI<br/>Python 3.14]
       SM[(Secret Manager<br/>GEMINI_API_KEY)]
       SM -.env.-> BE
     end
@@ -226,7 +226,7 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 
 **Cloud Run**: region `europe-central2` (Warszawa), `min-instances=0`, `max-instances=2`, **2 vCPU / 1 GiB** (Tesseract), `concurrency=4`, timeout 60 s, secret `GEMINI_API_KEY` montowany jako env, `--allow-unauthenticated`, `--cpu-boost` (szybszy cold start).
 
-**Dockerfile**: `python:3.12-slim` + `tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng`, `uv sync --frozen --no-dev`, użytkownik bez roota, `uvicorn app.main:app --port $PORT`.
+**Dockerfile**: `python:3.14-slim` + `tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng`, `uv sync --frozen --no-dev`, użytkownik bez roota, `uvicorn app.main:app --port $PORT`.
 
 ## 8. Testy
 

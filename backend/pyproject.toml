@@ -2,27 +2,27 @@
 name = "pdf-insight-api"
 version = "0.1.0"
 description = "PDF Insight — API proxy: ekstrakcja tekstu, OCR i analiza AI dokumentów PDF"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.32",
-    "python-multipart>=0.0.18",
-    "pydantic>=2.9",
-    "pydantic-settings>=2.6",
-    "pymupdf>=1.25",
+    "fastapi>=0.168",
+    "uvicorn[standard]>=0.58",
+    "python-multipart>=0.0.37",
+    "pydantic>=2.14",
+    "pydantic-settings>=2.16",
+    "pymupdf>=2.3",
     "pytesseract>=0.3.13",
-    "pillow>=11.0",
-    "google-genai>=1.20",
-    "slowapi>=0.1.9",
+    "pillow>=13.0",
+    "google-genai>=3.12",
+    "slowapi>=0.1.10",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3",
-    "pytest-asyncio>=0.24",
-    "httpx>=0.28",
-    "ruff>=0.8",
-    "mypy>=1.13",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "httpx>=0.29",
+    "ruff>=0.17",
+    "mypy>=2.5",
 ]
 
 [tool.uv]
@@ -30,7 +30,7 @@ package = false
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "T20"]
@@ -44,7 +44,7 @@ ignore = [
 "tests/**" = ["S101", "S105", "S106"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 strict = true
 plugins = ["pydantic.mypy"]
 

@@ -21,9 +21,7 @@ JsonSchema = dict[str, Any]
 class JsonGenerator(Protocol):
     """Abstrakcja nad dostawcą LLM — w testach podmieniana atrapą."""
 
-    async def generate(
-        self, *, system: str, prompt: str, schema: JsonSchema
-    ) -> "GeneratedText": ...
+    async def generate(self, *, system: str, prompt: str, schema: JsonSchema) -> GeneratedText: ...
 
 
 class GeneratedText:

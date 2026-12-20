@@ -31,7 +31,7 @@ React SPA (GitHub Pages) ──POST /api/analyze──▶ FastAPI (Cloud Run) �
 
 ```
 frontend/   React 19 + Vite + TypeScript strict — src/{api,components,lib}, testy Vitest
-backend/    Python 3.12 + FastAPI — app/{main,pdf_reader,chunking,llm,analyzer,postprocess,schema}
+backend/    Python 3.14 + FastAPI — app/{main,pdf_reader,chunking,llm,analyzer,postprocess,schema}
 shared/     fixtures/{valid,invalid}/*.json — wspólny kontrakt schematu dla pytest i Vitest
 docs/       REQUIREMENTS.md, ARCHITECTURE.md, DEPLOYMENT.md
 ```
@@ -62,7 +62,7 @@ Błędy: `{ "error": { "code", "message" (PL), "retryable" } }` — `NOT_A_PDF` 
 
 ## Uruchomienie lokalne
 
-Wymagania: Python 3.12, [uv](https://docs.astral.sh/uv/), Node 22, opcjonalnie Tesseract (do OCR).
+Wymagania: Python 3.14, [uv](https://docs.astral.sh/uv/), Node 22.12+ (CI: Node 26), opcjonalnie Tesseract (do OCR).
 
 ```bash
 # Backend — http://localhost:8000
