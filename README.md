@@ -4,7 +4,7 @@ Aplikacja webowa, która wczytuje PDF, tworzy jego krótkie podsumowanie i zamie
 
 **Demo:** https://krystian-lab.github.io/Greywolf-Group/ · **Repozytorium:** https://github.com/Krystian-lab/Greywolf-Group
 
-<!-- TODO: zrzut ekranu z działającego demo: docs/screenshot.png -->
+![PDF Insight — wynik analizy umowy testowej (motyw ciemny)](docs/screenshot.jpg)
 
 ## Co potrafi
 
