@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Tesseract (do testów OCR)
         run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # projekt nie publikuje ruchomego tagu v10
         with:
           python-version: '3.14'
           enable-cache: true
