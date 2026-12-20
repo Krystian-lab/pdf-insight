@@ -2,7 +2,7 @@
 
 Aplikacja webowa, która wczytuje PDF, tworzy jego krótkie podsumowanie i zamienia treść w uporządkowane dane JSON.
 
-**Demo:** https://krystian-lab.github.io/Greywolf-Group/ · **Repozytorium:** https://github.com/Krystian-lab/Greywolf-Group
+**Demo:** https://krystian-lab.github.io/pdf-insight/ · **Repozytorium:** https://github.com/Krystian-lab/pdf-insight
 
 ![PDF Insight — wynik analizy umowy testowej (motyw ciemny)](docs/screenshot.jpg)
 

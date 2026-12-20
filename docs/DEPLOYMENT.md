@@ -4,14 +4,14 @@ Po tej konfiguracji każdy push na `main` wdraża automatycznie:
 - `frontend/**` → GitHub Pages (`.github/workflows/frontend.yml`),
 - `backend/**` → Cloud Run (`.github/workflows/backend.yml`, logowanie przez Workload Identity Federation — **bez klucza JSON**).
 
-Wartości do podstawienia: `PROJECT_ID`. Repozytorium: `Krystian-lab/Greywolf-Group`. Region: `europe-central2` (Warszawa).
+Wartości do podstawienia: `PROJECT_ID`. Repozytorium: `Krystian-lab/pdf-insight`. Region: `europe-central2` (Warszawa).
 
 ## 1. Google Cloud (raz, ok. 20 min)
 
 ```bash
 PROJECT_ID=twoj-projekt
 REGION=europe-central2
-REPO="Krystian-lab/Greywolf-Group"
+REPO="Krystian-lab/pdf-insight"
 gcloud config set project $PROJECT_ID
 PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
 
@@ -76,4 +76,4 @@ Settings → Pages → Source: **GitHub Actions**.
 
 1. Push → workflow `backend` wdraża API → skopiuj URL z logu kroku *Smoke test* lub z konsoli Cloud Run.
 2. Ustaw `VITE_API_URL` → uruchom ręcznie workflow `frontend` (Actions → frontend → Run workflow).
-3. Otwórz `https://krystian-lab.github.io/Greywolf-Group/` i wgraj PDF.
+3. Otwórz `https://krystian-lab.github.io/pdf-insight/` i wgraj PDF.
