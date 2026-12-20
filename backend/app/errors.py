@@ -11,6 +11,7 @@ class ErrorSpec:
 
 
 ERRORS: dict[str, ErrorSpec] = {
+    "ORIGIN_NOT_ALLOWED": ErrorSpec(403, "Żądanie z niedozwolonej strony.", False),
     "NO_FILE": ErrorSpec(400, "Nie przesłano pliku.", False),
     "FILE_TOO_LARGE": ErrorSpec(413, "Plik jest za duży. Maksymalny rozmiar to 10 MB.", False),
     "NOT_A_PDF": ErrorSpec(415, "To nie jest plik PDF. Wybierz plik z rozszerzeniem .pdf.", False),

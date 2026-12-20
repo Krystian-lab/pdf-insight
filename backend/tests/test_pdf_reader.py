@@ -1,6 +1,7 @@
 import pymupdf
 import pytest
 
+from app import pdf_reader
 from app.config import Settings
 from app.errors import AppError
 from app.pdf_reader import clean_text, extract_pdf, has_pdf_signature, tesseract_available
@@ -112,3 +113,42 @@ def test_truncated_pdf_is_unreadable_not_empty(settings: Settings) -> None:
 def test_clean_text_normalises_hard_spaces_and_soft_hyphens() -> None:
     raw = "Klimat\u00adPro\u00a0sp.\u00a0z\u00a0o.o.\nwyna\u00ad\ngrodzenie 1\u202f250\u00a0zł"
     assert clean_text(raw) == "Klimat-Pro sp. z o.o.\nwynagrodzenie 1 250 zł"
+
+
+def test_decompression_bomb_is_rejected(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pdf_reader, "MAX_STREAM_BYTES", 1024 * 1024)
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "Umowa sprzedaży z ceną 1 000 zł do zapłaty w terminie.")
+    content = page.get_contents()[0]
+    doc.update_stream(content, doc.xref_stream(content) + b" " * (4 * 1024 * 1024))
+    data = doc.tobytes(deflate=True)
+    assert len(data) < 64 * 1024  # mały plik, który rozpakowuje się do 4 MB
+    with pytest.raises(AppError) as err:
+        extract_pdf(data, settings)
+    assert err.value.code == "PDF_UNREADABLE"
+
+
+def test_image_with_absurd_dimensions_is_rejected(settings: Settings) -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "Umowa sprzedaży z ceną 1 000 zł do zapłaty w terminie.")
+    xref = doc.get_new_xref()
+    doc.update_object(
+        xref,
+        "<< /Type /XObject /Subtype /Image /Width 60000 /Height 60000 "
+        "/ColorSpace /DeviceGray /BitsPerComponent 8 >>",
+    )
+    doc.update_stream(xref, b"\x00")
+    with pytest.raises(AppError) as err:
+        extract_pdf(doc.tobytes(), settings)
+    assert err.value.code == "PDF_UNREADABLE"
+
+
+def test_huge_page_is_rendered_within_pixel_budget() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page(width=14400, height=14400)  # maksymalny rozmiar strony PDF
+    image = pdf_reader._render(page, 300)
+    assert image.width * image.height <= pdf_reader.MAX_RENDER_PIXELS

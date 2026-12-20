@@ -2,9 +2,11 @@
 
 import io
 import logging
+import math
 import re
 import shutil
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Literal
@@ -67,8 +69,58 @@ def _open(data: bytes) -> pymupdf.Document:
     return doc
 
 
+# Limity chroniące RAM przed złośliwymi plikami: 10 MB pliku może po dekompresji zająć
+# dziesiątki GB (bomba zlib), a jedna strona 200×200 cali renderowana do OCR — kilka GB.
+MAX_STREAM_BYTES = 128 * 1024 * 1024
+MAX_TOTAL_STREAM_BYTES = 512 * 1024 * 1024
+MAX_IMAGE_PIXELS = 100_000_000
+MAX_RENDER_PIXELS = 40_000_000  # A3 w 300 dpi to ok. 17,4 Mpx
+
+
+def _inflated_size(raw: bytes, cap: int) -> int:
+    """Rozmiar po dekompresji zlib liczony porcjami — nigdy nie trzyma w pamięci więcej niż 1 MB.
+    Zwraca wartość > cap, gdy limit został przekroczony."""
+    inflater = zlib.decompressobj()
+    total = 0
+    data = raw
+    while data:
+        try:
+            chunk = inflater.decompress(data, 1 << 20)
+        except zlib.error:
+            return total  # uszkodzony strumień: MuPDF sam go odrzuci albo pominie
+        total += len(chunk)
+        if total > cap:
+            return total
+        data = inflater.unconsumed_tail
+    return total
+
+
+def check_resource_limits(doc: pymupdf.Document) -> None:
+    """Odrzuca PDF-y, których przetworzenie zajęłoby nieproporcjonalnie dużo pamięci."""
+    total = 0
+    for xref in range(1, doc.xref_length()):
+        if not doc.xref_is_stream(xref):
+            continue
+        if doc.xref_get_key(xref, "Subtype")[1] == "/Image":
+            width, height = (doc.xref_get_key(xref, key)[1] for key in ("Width", "Height"))
+            if width.isdigit() and height.isdigit() and int(width) * int(height) > MAX_IMAGE_PIXELS:
+                raise AppError("PDF_UNREADABLE")
+        filters = doc.xref_get_key(xref, "Filter")[1]
+        if not filters.lstrip("[ ").startswith("/FlateDecode"):
+            continue
+        size = _inflated_size(doc.xref_stream_raw(xref), MAX_STREAM_BYTES)
+        total += size
+        if size > MAX_STREAM_BYTES or total > MAX_TOTAL_STREAM_BYTES:
+            log.warning("PDF odrzucony: strumień %s rozpakowuje się do ponad %s B", xref, size)
+            raise AppError("PDF_UNREADABLE")
+
+
 def _render(page: pymupdf.Page, dpi: int) -> Image.Image:
-    pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    zoom = dpi / 72
+    area = page.rect.width * page.rect.height
+    if area * zoom * zoom > MAX_RENDER_PIXELS:
+        zoom = math.sqrt(MAX_RENDER_PIXELS / area) * 0.99  # zapas na zaokrąglenie w górę
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY)
     return Image.open(io.BytesIO(pix.tobytes("png")))
 
 
@@ -109,6 +161,7 @@ def extract_pdf(data: bytes, settings: Settings) -> ExtractedPdf:
             raise AppError("PDF_UNREADABLE")
         if doc.page_count > settings.max_pages:
             raise AppError("TOO_MANY_PAGES")
+        check_resource_limits(doc)
 
         texts: dict[int, str] = {}
         needs_ocr: list[int] = []

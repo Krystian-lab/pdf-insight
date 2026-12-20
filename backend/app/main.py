@@ -101,13 +101,24 @@ def create_app(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         length = request.headers.get("content-length")
+        origin = request.headers.get("origin")
+        is_analyze = request.url.path == "/api/analyze"
         if (
-            request.url.path == "/api/analyze"
+            is_analyze
+            and request.method == "POST"
+            and origin is not None
+            and (origin.rstrip("/") not in settings.allowed_origins)
+        ):
+            # CORS blokuje tylko odczyt odpowiedzi — sam POST z obcej strony (np. formularz)
+            # i tak by tu dotarł i zużył limit AI. Przeglądarka zawsze wysyła Origin przy POST.
+            response: Response = _error_response(AppError("ORIGIN_NOT_ALLOWED"))
+        elif (
+            is_analyze
             and length is not None
             and length.isdigit()
             and int(length) > settings.max_file_bytes + _MULTIPART_OVERHEAD
         ):
-            response: Response = _error_response(AppError("FILE_TOO_LARGE"))
+            response = _error_response(AppError("FILE_TOO_LARGE"))
         else:
             response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"

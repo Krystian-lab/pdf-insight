@@ -74,6 +74,24 @@ def test_cors_blocks_foreign_origin(settings: Settings) -> None:
     assert "access-control-allow-origin" not in res.headers
 
 
+def test_post_from_foreign_origin_is_rejected_before_processing(settings: Settings) -> None:
+    gen = FakeGenerator([json.dumps(llm_payload())])
+    app = create_app(settings, generator_factory=lambda _: gen)
+    res = TestClient(app).post(
+        "/api/analyze",
+        files={"file": ("a.pdf", PDF, "application/pdf")},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert res.status_code == 403
+    assert res.json()["error"]["code"] == "ORIGIN_NOT_ALLOWED"
+    assert gen.calls == []  # limit AI nie został zużyty
+
+
+def test_post_without_origin_is_allowed(settings: Settings) -> None:
+    res = _client(settings).post("/api/analyze", files={"file": ("a.pdf", PDF, "application/pdf")})
+    assert res.status_code == 200
+
+
 def test_cors_preflight_allowed_origin(settings: Settings) -> None:
     res = _client(settings).options(
         "/api/analyze",

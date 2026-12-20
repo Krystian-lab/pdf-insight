@@ -107,6 +107,8 @@ Wdrożenie (GCP + GitHub): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Znane ograniczenia
 
+Przegląd bezpieczeństwa (OWASP, prompt injection, infrastruktura) z wynikami testów: [docs/SECURITY.md](docs/SECURITY.md).
+
 - **Darmowy plan Gemini** ma niskie limity (rzędu kilkuset zapytań dziennie) i może używać przesłanych danych — aplikacja nie nadaje się do dokumentów poufnych.
 - **Cold start** Cloud Run (`min-instances=0`): pierwsze żądanie po dłuższej przerwie może trwać kilka sekund dłużej; łagodzi to rozgrzewanie przy wejściu na stronę.
 - **OCR** ograniczony do 10 stron i 15 s; jakość zależy od skanu. Tekst z OCR może zawierać błędy (UI pokazuje ostrzeżenie).
