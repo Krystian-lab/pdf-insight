@@ -1,0 +1,88 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'shared/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', 'shared/**', '.github/workflows/backend.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: lint › typecheck › test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tesseract (do testów OCR)
+        run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Lint (ruff)
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Typecheck (mypy)
+        run: uv run mypy app tests
+      - name: Test (pytest)
+        run: uv run pytest -q
+
+  secrets-scan:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy:
+    name: deploy › Cloud Run
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GCP_PROJECT != ''
+    needs: [check, secrets-scan]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # token OIDC dla Workload Identity Federation — bez klucza JSON
+    env:
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/pdf-insight/api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Build & push
+        run: |
+          docker build -t "$IMAGE" backend
+          docker push "$IMAGE"
+      - name: Deploy
+        run: |
+          gcloud run deploy pdf-insight-api \
+            --image "$IMAGE" \
+            --region "${{ vars.GCP_REGION }}" \
+            --allow-unauthenticated \
+            --cpu 2 --memory 1Gi --cpu-boost \
+            --concurrency 4 --min-instances 0 --max-instances 2 \
+            --timeout 60 \
+            --set-secrets GEMINI_API_KEY=gemini-api-key:latest \
+            --set-env-vars "^|^ALLOWED_ORIGINS=${{ vars.ALLOWED_ORIGINS }}"
+      - name: Smoke test
+        run: |
+          URL=$(gcloud run services describe pdf-insight-api --region "${{ vars.GCP_REGION }}" --format 'value(status.url)')
+          curl -fsS "$URL/api/health"

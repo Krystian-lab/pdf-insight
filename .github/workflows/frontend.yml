@@ -1,0 +1,65 @@
+name: frontend
+
+on:
+  push:
+    branches: [main]
+    paths: ['frontend/**', 'shared/**', '.github/workflows/frontend.yml']
+  pull_request:
+    paths: ['frontend/**', 'shared/**', '.github/workflows/frontend.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  build:
+    name: lint › test › build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint (ESLint + Prettier)
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test (Vitest)
+        run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          # GitHub Pages serwuje projekt pod /<repo>/
+          BASE_PATH: /${{ github.event.repository.name }}/
+          # Publiczny adres API (Cloud Run) — zmienna repozytorium, nie sekret.
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: frontend/dist
+
+  deploy:
+    name: deploy › GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
