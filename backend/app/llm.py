@@ -75,9 +75,11 @@ return a JSON object with a short summary and structured data.
 - summary: 3 to 5 complete sentences describing what the document is, who the parties are and \
 the most important facts (amounts, dates, obligations).
 - keyPoints: 3 to 7 short, concrete facts.
-- amounts: the most important monetary amounts (max 25), each with a short context. If there \
-are more, drop first company registration data (share capital), then derived amounts (VAT, \
-gross equivalents, per-instalment splits); never drop amounts from annexes or amendments.
+- amounts: the most important monetary amounts (max 25), each with a short context. Start the \
+list with amounts introduced or changed by annexes and amendments (they come last in the \
+document and must not be cut off), then the rest. If there are more than 25, drop first \
+company registration data (share capital), then derived amounts (VAT, gross equivalents, \
+per-instalment splits).
 - dates: the most important dates (max 25), each with a short context.
 - keywords: 3 to 10 keywords.
 - document.title: the document's own title if it has one, otherwise null.
