@@ -5,12 +5,15 @@ import json
 import logging
 import time
 from collections import Counter
+from collections.abc import Callable
+from typing import Protocol
 
 from pydantic import BaseModel, ValidationError
 
 from app import chunking, llm
 from app.config import Settings
 from app.errors import AppError
+from app.language_check import detect_other_language
 from app.pdf_reader import ExtractedPdf
 from app.postprocess import (
     dedupe_amounts,
@@ -43,6 +46,24 @@ def _format_errors(exc: ValidationError) -> str:
     return "\n".join(lines)
 
 
+class _Overview(Protocol):
+    summary: str
+    keyPoints: list[str]
+    document: DocumentInfo
+
+
+def language_problems(result: _Overview) -> str | None:
+    """Miękka kontrola: podsumowanie i kluczowe punkty muszą być w języku dokumentu."""
+    expected = result.document.language
+    other = detect_other_language(" ".join([result.summary, *result.keyPoints]), expected)
+    if other is None:
+        return None
+    return (
+        f"- summary, keyPoints: written in '{other}', but document.language is '{expected}'. "
+        "Write every text value in the dominant language of the document."
+    )
+
+
 async def generate_validated[M: BaseModel](
     generator: llm.JsonGenerator,
     model_cls: type[M],
@@ -50,15 +71,25 @@ async def generate_validated[M: BaseModel](
     system: str,
     prompt: str,
     schema: llm.JsonSchema,
+    soft_check: Callable[[M], str | None] | None = None,
 ) -> tuple[M, str]:
-    """Wywołuje LLM i waliduje wynik. Zła odpowiedź → jedna ponowna próba → AI_INVALID_RESPONSE."""
+    """Wywołuje LLM i waliduje wynik. Zła odpowiedź → jedna ponowna próba → AI_INVALID_RESPONSE.
+
+    soft_check zgłasza problemy jakościowe: wymuszają ponowną próbę, ale gdy druga odpowiedź też
+    ich nie usunie, zostaje przyjęta — lepszy wynik niedoskonały niż błąd dla użytkownika."""
     attempt_prompt = prompt
     for attempt in (1, 2):
         reply = await generator.generate(system=system, prompt=attempt_prompt, schema=schema)
         try:
             if not reply.text:
                 raise ValueError("pusta odpowiedź modelu")
-            return model_cls.model_validate(json.loads(reply.text)), reply.model
+            result = model_cls.model_validate(json.loads(reply.text))
+            problems = soft_check(result) if soft_check else None
+            if problems is None or attempt == 2:
+                if problems:
+                    log.warning("Odpowiedź AI przyjęta mimo uwag: %s", problems)
+                return result, reply.model
+            errors = problems
         except ValidationError as exc:
             errors = _format_errors(exc)
         except ValueError as exc:  # json.JSONDecodeError dziedziczy po ValueError
@@ -141,6 +172,7 @@ async def _single_pass(text: str, generator: llm.JsonGenerator) -> tuple[LlmAnal
         system=llm.system_prompt(llm.SYSTEM_FULL, tag),
         prompt=llm.wrap_document(text, tag, intro="Analyze this document:"),
         schema=llm.FULL_SCHEMA,
+        soft_check=language_problems,
     )
 
 
@@ -175,6 +207,7 @@ async def _map_reduce(
         system=llm.system_prompt(llm.SYSTEM_REDUCE, tag),
         prompt=llm.wrap_document(digest, tag, intro="Fragment summaries of one document:"),
         schema=llm.REDUCE_SCHEMA,
+        soft_check=language_problems,
     )
 
     keyword_counts = Counter(k.casefold() for e in extractions for k in dedupe_strings(e.keywords))

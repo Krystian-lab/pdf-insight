@@ -59,6 +59,13 @@ def test_serialized_result_keeps_brief_keys() -> None:
         ("Zawarta 12.03.2026 r. w Gdańsku. Kwota 184 500,00 zł. Tak.", 3),
         ("Firma Przykład sp. z o.o. świadczy usługi. Dr Nowak to potwierdza.", 2),
         ("He said „Yes.” Then left.", 2),
+        (
+            "Wynagrodzenie wynosi 184 500,00 zł netto, tj. 226 935,00 zł brutto. "
+            "Abonament wynosi ok. 12 300 zł. Zmiana § 5 ust. 2 umowy. "
+            "Spotkanie o godz. 10:00. Koniec.",
+            5,
+        ),
+        ("Kosztuje 5 zł. 3 osoby się zgodziły.", 2),
     ],
 )
 def test_count_sentences(text: str, expected: int) -> None:
