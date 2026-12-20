@@ -3,7 +3,7 @@ import pytest
 
 from app.config import Settings
 from app.errors import AppError
-from app.pdf_reader import extract_pdf, has_pdf_signature, tesseract_available
+from app.pdf_reader import clean_text, extract_pdf, has_pdf_signature, tesseract_available
 from tests.conftest import make_pdf
 
 TEXT = "Umowa ramowa nr 14/2026 o wdrozenie systemu CRM. Kwota 184 500,00 zl netto."
@@ -100,3 +100,15 @@ def test_blank_scanned_page_is_ignored(settings: Settings) -> None:
     result = extract_pdf(pdf, settings)
     assert result.ocr_pages == []
     assert [p.number for p in result.pages] == [1]
+
+
+def test_truncated_pdf_is_unreadable_not_empty(settings: Settings) -> None:
+    pdf = make_pdf([TEXT])
+    with pytest.raises(AppError) as exc:
+        extract_pdf(pdf[: len(pdf) // 3], settings)
+    assert exc.value.code == "PDF_UNREADABLE"
+
+
+def test_clean_text_normalises_hard_spaces_and_soft_hyphens() -> None:
+    raw = "Klimat\u00adPro\u00a0sp.\u00a0z\u00a0o.o.\nwyna\u00ad\ngrodzenie 1\u202f250\u00a0zł"
+    assert clean_text(raw) == "Klimat-Pro sp. z o.o.\nwynagrodzenie 1 250 zł"

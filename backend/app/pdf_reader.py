@@ -20,6 +20,15 @@ log = logging.getLogger(__name__)
 
 PDF_SIGNATURE = b"%PDF-"
 _MANY_SPACES = re.compile(r"[ \t]{4,}")
+# Edytory zapisują twarde spacje i miękkie dywizy (U+00AD) — w tekście dla modelu i w wyniku
+# („Klimat\xadPro") wyglądałyby jak błędy. Dywiz na końcu wiersza to przeniesienie wyrazu.
+_SOFT_HYPHEN_EOL = re.compile("\u00ad[ \t]*\n[ \t]*")
+_HARD_SPACES = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2007": " ", "\u00ad": "-"})
+
+
+def clean_text(text: str) -> str:
+    text = _SOFT_HYPHEN_EOL.sub("", text).translate(_HARD_SPACES)
+    return _MANY_SPACES.sub("   ", text).strip()
 
 
 @dataclass
@@ -106,7 +115,7 @@ def extract_pdf(data: bytes, settings: Settings) -> ExtractedPdf:
         for index in range(doc.page_count):
             page = doc[index]
             # sort=True zachowuje układ kolumn, ale dokleja długie ciągi spacji — skracamy je.
-            text = _MANY_SPACES.sub("   ", page.get_text("text", sort=True)).strip()
+            text = clean_text(page.get_text("text", sort=True))
             if len(text) >= settings.ocr_min_page_chars:
                 texts[index + 1] = text
             else:
@@ -115,6 +124,8 @@ def extract_pdf(data: bytes, settings: Settings) -> ExtractedPdf:
         result = ExtractedPdf(page_count=doc.page_count, pages=[])
         if needs_ocr:
             _run_ocr(doc, needs_ocr, texts, result, settings)
+        # MuPDF „naprawia" uszkodzone pliki po cichu; bez treści to plik nieczytelny, nie pusty.
+        repaired = doc.is_repaired
     finally:
         doc.close()
 
@@ -124,7 +135,7 @@ def extract_pdf(data: bytes, settings: Settings) -> ExtractedPdf:
         for n in sorted(texts)
     ]
     if not result.pages:
-        raise AppError("NO_CONTENT")
+        raise AppError("PDF_UNREADABLE" if repaired else "NO_CONTENT")
     return result
 
 
