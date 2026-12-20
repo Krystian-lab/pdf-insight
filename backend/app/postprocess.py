@@ -84,7 +84,9 @@ def dedupe_amounts(amounts: Iterable[Amount]) -> list[Amount]:
     return out
 
 
-def dedupe_dates(dates: Iterable[DateItem]) -> list[DateItem]:
+def dedupe_dates(dates: Iterable[DateItem], limit: int | None = None) -> list[DateItem]:
+    """Usuwa duplikaty, zostawia `limit` pierwszych dat w kolejności od modelu (najważniejsze),
+    a dopiero potem sortuje chronologicznie — inaczej limit odcinałby późne, kluczowe terminy."""
     seen: set[tuple[str, str]] = set()
     out: list[DateItem] = []
     for d in dates:
@@ -92,7 +94,56 @@ def dedupe_dates(dates: Iterable[DateItem]) -> list[DateItem]:
         if key not in seen:
             seen.add(key)
             out.append(d)
-    return sorted(out, key=lambda d: d.date)
+    return sorted(out[:limit], key=lambda d: d.date)
+
+
+_MONTHS_PL = [
+    "stycznia",
+    "lutego",
+    "marca",
+    "kwietnia",
+    "maja",
+    "czerwca",
+    "lipca",
+    "sierpnia",
+    "września",
+    "października",
+    "listopada",
+    "grudnia",
+]
+_MONTHS_EN = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+]
+
+
+def _date_pattern(iso: str) -> re.Pattern[str]:
+    y, m, d = (int(part) for part in iso.split("-"))
+    day = rf"0?{d}"
+    month = rf"0?{m}"
+    pl, en = _MONTHS_PL[m - 1], _MONTHS_EN[m - 1]
+    forms = [
+        rf"{day}[./-]{month}[./-]{y}",  # 12.03.2026, 1.4.2026, 12/03/2026
+        rf"{y}-{m:02d}-{d:02d}",  # 2026-03-12
+        rf"{day}(?:st|nd|rd|th)?\s+(?:{pl}|{en})\s+{y}",  # 12 marca 2026, 12th March 2026
+        rf"{en}\s+{day}(?:st|nd|rd|th)?,?\s+{y}",  # March 12, 2026
+    ]
+    return re.compile(rf"(?<!\d)(?:{'|'.join(forms)})(?!\d)", re.IGNORECASE)
+
+
+def date_in_text(iso: str, text: str) -> bool:
+    """Czy dzień, miesiąc i rok daty są zapisane w tekście (w jednym z typowych formatów)."""
+    return _date_pattern(iso).search(re.sub(r"\s+", " ", text)) is not None
 
 
 def format_amount(a: Amount) -> str:

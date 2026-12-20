@@ -16,6 +16,7 @@ from app.errors import AppError
 from app.language_check import detect_other_language
 from app.pdf_reader import ExtractedPdf
 from app.postprocess import (
+    date_in_text,
     dedupe_amounts,
     dedupe_dates,
     dedupe_strings,
@@ -137,6 +138,11 @@ async def analyze_document(
             f"Kwoty {format_amount(amount)} ({amount.context}) nie znaleziono dosłownie w "
             "tekście — mogła zostać wyliczona przez model. Sprawdź ją w dokumencie."
         )
+    # Data bez dnia w tekście („wrzesień 2025") to wymysł modelu, nie fakt — odrzucamy ją, zanim
+    # zajmie miejsce na liście ograniczonej do 25 pozycji.
+    dates = [d for d in analysis.dates if date_in_text(d.date, source_text)]
+    if len(dates) < len(analysis.dates):
+        log.info("Odrzucono %s dat bez pokrycia w tekście", len(analysis.dates) - len(dates))
 
     return AnalysisResult(
         document=FullDocumentInfo(
@@ -151,7 +157,7 @@ async def analyze_document(
             people=dedupe_strings(analysis.entities.people),
         ),
         amounts=amounts,
-        dates=dedupe_dates(analysis.dates)[:_MAX_ITEMS],
+        dates=dedupe_dates(dates, limit=_MAX_ITEMS),
         keywords=dedupe_strings(analysis.keywords),
         meta=Meta(
             model=model,

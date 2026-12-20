@@ -1,6 +1,14 @@
+import pytest
+
 from app import chunking
 from app.pdf_reader import PageText
-from app.postprocess import dedupe_dates, dedupe_strings, numbers_in_text, ungrounded_amounts
+from app.postprocess import (
+    date_in_text,
+    dedupe_dates,
+    dedupe_strings,
+    numbers_in_text,
+    ungrounded_amounts,
+)
 from app.schema import Amount, DateItem
 
 
@@ -52,6 +60,36 @@ def test_dedupe() -> None:
         ]
     )
     assert [d.date for d in dates] == ["2026-04-01", "2026-10-12"]
+
+
+def test_date_limit_keeps_model_order_before_sorting() -> None:
+    dates = [DateItem(date="2028-03-31", context="koniec umowy")] + [
+        DateItem(date=f"2025-01-{day:02d}", context=f"drobna data {day}") for day in range(1, 30)
+    ]
+    kept = dedupe_dates(dates, limit=25)
+    assert len(kept) == 25
+    assert kept[-1].date == "2028-03-31"  # najważniejsza (pierwsza od modelu) zostaje
+    assert [d.date for d in kept] == sorted(d.date for d in kept)
+
+
+@pytest.mark.parametrize(
+    ("iso", "text", "found"),
+    [
+        ("2026-03-12", "zawarta w Gdańsku w dniu 12.03.2026 r.", True),
+        ("2026-04-01", "od 1 kwietnia 2026 r. do 31 marca 2028 r.", True),
+        ("2028-03-31", "od 1 kwietnia 2026 r. do 31 marca 2028 r.", True),
+        ("2026-04-01", "Start 01.04.2026", True),
+        ("2026-03-12", "signed on March 12, 2026", True),
+        ("2026-03-12", "signed on 12th March 2026", True),
+        ("2026-03-12", "data: 2026-03-12", True),
+        ("2025-09-01", "Dostępność we wrześniu 2025: 99,82%", False),
+        ("2026-01-01", "budżet za 2026 r.", False),
+        ("2026-04-01", "termin 11.04.2026", False),  # 1.04 nie może pasować do 11.04
+        ("2026-03-12", "zawarta 12\nmarca  2026", True),
+    ],
+)
+def test_date_in_text(iso: str, text: str, found: bool) -> None:
+    assert date_in_text(iso, text) is found
 
 
 def _pages(n: int, size: int) -> list[PageText]:
