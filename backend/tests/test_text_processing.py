@@ -14,6 +14,17 @@ def test_numbers_in_polish_and_english_formats() -> None:
         assert value in found, value
 
 
+def test_number_broken_across_lines() -> None:
+    found = numbers_in_text("abonament (295\n200,00 zł za 24 miesiące)")
+    assert 295200.0 in found
+
+
+def test_numbers_glued_from_adjacent_lines_still_match() -> None:
+    found = numbers_in_text("Strona 1 z 12\n184 500,00 zł")
+    assert 184500.0 in found
+    assert 12.0 in found
+
+
 def test_dates_are_not_mistaken_for_big_numbers() -> None:
     found = numbers_in_text("zawarta 12.03.2026 r.")
     assert 12032026.0 not in found

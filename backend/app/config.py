@@ -15,9 +15,10 @@ class Settings(BaseSettings):
     )
 
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_fallback_model: str = "gemini-2.5-flash-lite"
-    gemini_thinking_budget: int = 0
+    # flash-lite: ~6 s na 12-stronicową umowę; flash bywa 4× wolniejszy (limit DoD: 30 s).
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_model: str = "gemini-3.5-flash"
+    gemini_thinking_level: str = "minimal"
     gemini_temperature: float = 0.2
 
     # Domeny, z których przeglądarka może wołać API (origin = schemat + host, bez ścieżki).

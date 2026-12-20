@@ -193,7 +193,19 @@ REDUCE_SCHEMA: JsonSchema = _obj(
 
 # ---- Klient Gemini --------------------------------------------------------------------------
 
-_FALLBACK_STATUSES = {429, 500, 503}
+# Błędy, po których warto spróbować dalej. 404: model wycofany dla nowych kont.
+_FALLBACK_STATUSES = {404, 429, 500, 503}
+# Chwilowe przeciążenie Google („high demand") — ten sam model po krótkiej przerwie.
+_TRANSIENT_STATUSES = {500, 503}
+RETRY_DELAY_S = 1.5
+
+
+def attempt_plan(primary: str, fallback: str) -> list[tuple[str, bool]]:
+    """Kolejność prób: (model, czy_tylko_po_błędzie_chwilowym)."""
+    plan = [(primary, False), (primary, True)]
+    if fallback and fallback != primary:
+        plan.append((fallback, False))
+    return plan
 
 
 class GeminiGenerator:
@@ -202,12 +214,13 @@ class GeminiGenerator:
         self._client = genai.Client(api_key=settings.gemini_api_key.get_secret_value())
 
     async def generate(self, *, system: str, prompt: str, schema: JsonSchema) -> GeneratedText:
-        models = [self._settings.gemini_model]
-        if self._settings.gemini_fallback_model:
-            models.append(self._settings.gemini_fallback_model)
-
-        last_error: Exception | None = None
-        for model in models:
+        plan = attempt_plan(self._settings.gemini_model, self._settings.gemini_fallback_model)
+        last_error: genai_errors.APIError | None = None
+        for model, only_if_transient in plan:
+            if only_if_transient:
+                if last_error is None or last_error.code not in _TRANSIENT_STATUSES:
+                    continue
+                await asyncio.sleep(RETRY_DELAY_S)
             try:
                 return await self._call(model, system, prompt, schema)
             except genai_errors.APIError as exc:
@@ -226,7 +239,7 @@ class GeminiGenerator:
             response_mime_type="application/json",
             response_json_schema=schema,
             thinking_config=types.ThinkingConfig(
-                thinking_budget=self._settings.gemini_thinking_budget
+                thinking_level=types.ThinkingLevel(self._settings.gemini_thinking_level.upper())
             ),
         )
         try:

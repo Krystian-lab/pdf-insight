@@ -34,10 +34,21 @@ def _candidates(token: str) -> set[float]:
     return values
 
 
+def _variants(token: str) -> list[str]:
+    """Wszystkie ciągłe fragmenty tokenu z grup cyfr. Po złączeniu wierszy liczby z sąsiednich
+    linii mogą się skleić („12⏎184 500,00" → „12 184 500,00"), więc sprawdzamy też „12"
+    i „184 500,00"."""
+    parts = re.split(r"[ \u00a0\u202f]", token)
+    return [" ".join(parts[i:j]) for i in range(len(parts)) for j in range(i + 1, len(parts) + 1)]
+
+
 def numbers_in_text(text: str) -> set[float]:
     found: set[float] = set()
+    # Zawijanie wierszy w PDF potrafi rozciąć liczbę: „295⏎200,00 zł" — łączymy białe znaki.
+    text = re.sub(r"\s+", " ", text)
     for match in _NUMBER.finditer(text):
-        for value in _candidates(match.group(0)):
+        values = {v for variant in _variants(match.group(0)) for v in _candidates(variant)}
+        for value in values:
             found.add(round(value, 2))
             multiplier = _MULTIPLIER_AFTER.match(text, match.end())
             if multiplier:
