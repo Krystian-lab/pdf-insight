@@ -1,0 +1,64 @@
+[project]
+name = "pdf-insight-api"
+version = "0.1.0"
+description = "PDF Insight — API proxy: ekstrakcja tekstu, OCR i analiza AI dokumentów PDF"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "python-multipart>=0.0.18",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "pymupdf>=1.25",
+    "pytesseract>=0.3.13",
+    "pillow>=11.0",
+    "google-genai>=1.20",
+    "slowapi>=0.1.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.28",
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "T20"]
+ignore = [
+    "RUF001", # polskie znaki i typografia w komunikatach są zamierzone
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pytesseract.*", "fitz.*", "pymupdf.*", "slowapi.*"]
+ignore_missing_imports = true
+
+# PyMuPDF ma tylko częściowe adnotacje typów.
+[[tool.mypy.overrides]]
+module = ["app.pdf_reader", "tests.*"]
+disallow_untyped_calls = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]

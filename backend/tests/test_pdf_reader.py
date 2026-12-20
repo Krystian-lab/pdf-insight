@@ -1,0 +1,87 @@
+import pymupdf
+import pytest
+
+from app.config import Settings
+from app.errors import AppError
+from app.pdf_reader import extract_pdf, has_pdf_signature, tesseract_available
+from tests.conftest import make_pdf
+
+TEXT = "Umowa ramowa nr 14/2026 o wdrozenie systemu CRM. Kwota 184 500,00 zl netto."
+
+
+def test_signature() -> None:
+    assert has_pdf_signature(b"%PDF-1.7\n...")
+    assert not has_pdf_signature(b"PK\x03\x04 zip")
+
+
+def test_extracts_text_pages(settings: Settings) -> None:
+    result = extract_pdf(make_pdf([TEXT, "Druga strona " * 5]), settings)
+    assert result.page_count == 2
+    assert [p.number for p in result.pages] == [1, 2]
+    assert "184 500,00" in result.pages[0].text
+    assert result.ocr_pages == []
+
+
+def test_garbage_is_unreadable(settings: Settings) -> None:
+    with pytest.raises(AppError) as exc:
+        extract_pdf(b"%PDF-1.4 this is not really a pdf", settings)
+    assert exc.value.code == "PDF_UNREADABLE"
+
+
+def test_encrypted_pdf_is_unreadable(settings: Settings) -> None:
+    doc = pymupdf.open()
+    doc.new_page().insert_text((72, 72), TEXT)
+    data = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="secret", owner_pw="o")
+    with pytest.raises(AppError) as exc:
+        extract_pdf(data, settings)
+    assert exc.value.code == "PDF_UNREADABLE"
+
+
+def test_too_many_pages(settings: Settings) -> None:
+    settings.max_pages = 2
+    with pytest.raises(AppError) as exc:
+        extract_pdf(make_pdf([TEXT] * 3), settings)
+    assert exc.value.code == "TOO_MANY_PAGES"
+
+
+def test_scan_without_ocr_is_skipped_with_warning(settings: Settings) -> None:
+    settings.ocr_enabled = False
+    result = extract_pdf(
+        make_pdf([TEXT, "ANEKS NR 1 abonament 13 100 PLN"], image_pages=frozenset({2})), settings
+    )
+    assert result.skipped_pages == [2]
+    assert [p.number for p in result.pages] == [1]
+    assert any("pominięte" in w for w in result.warnings)
+
+
+def test_only_scans_without_ocr_has_no_content(settings: Settings) -> None:
+    settings.ocr_enabled = False
+    with pytest.raises(AppError) as exc:
+        extract_pdf(make_pdf(["SKAN"], image_pages=frozenset({1})), settings)
+    assert exc.value.code == "NO_CONTENT"
+
+
+needs_tesseract = pytest.mark.skipif(
+    not tesseract_available(Settings(_env_file=None)),
+    reason="Tesseract nie jest zainstalowany (test uruchamia się w CI i w Dockerze)",
+)
+
+
+@needs_tesseract
+def test_ocr_reads_scanned_page(settings: Settings) -> None:
+    pdf = make_pdf([TEXT, "ANEKS NR 1 abonament 13100 PLN"], image_pages=frozenset({2}))
+    result = extract_pdf(pdf, settings)
+    assert result.ocr_pages == [2]
+    ocr_page = next(p for p in result.pages if p.number == 2)
+    assert ocr_page.source == "ocr"
+    assert "ANEKS" in ocr_page.text
+    assert "13100" in ocr_page.text
+
+
+@needs_tesseract
+def test_ocr_page_limit(settings: Settings) -> None:
+    settings.ocr_max_pages = 1
+    pdf = make_pdf(["SKAN PIERWSZY", "SKAN DRUGI"], image_pages=frozenset({1, 2}))
+    result = extract_pdf(pdf, settings)
+    assert result.ocr_pages == [1]
+    assert result.skipped_pages == [2]

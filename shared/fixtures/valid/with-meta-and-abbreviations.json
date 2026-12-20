@@ -1,0 +1,51 @@
+{
+  "document": {
+    "fileName": "umowa.pdf",
+    "pages": 4,
+    "language": "pl",
+    "type": "umowa",
+    "title": "Umowa serwisowa",
+    "date": "2026-09-01"
+  },
+  "summary": "Dr A. Kowalczyk podpisała umowę z ul. Portowej 18 w Gdańsku. Umowa obowiązuje od 1.04.2026 r. do 31.03.2028 r. Wartość to 184 500,00 zł netto! Czy to dużo? Zdecyduje zarząd.",
+  "keyPoints": [
+    "Okres umowy 12 mies.",
+    "Wynagrodzenie 12 500 zł netto",
+    "Termin płatności 14 dni"
+  ],
+  "entities": {
+    "organizations": [
+      "Przykład sp. z o.o."
+    ],
+    "people": []
+  },
+  "amounts": [
+    {
+      "value": 12500.0,
+      "currency": "PLN",
+      "context": "wynagrodzenie"
+    }
+  ],
+  "dates": [
+    {
+      "date": "2026-10-01",
+      "context": "termin płatności"
+    }
+  ],
+  "keywords": [
+    "serwis",
+    "SLA"
+  ],
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "ocrPages": [
+      11
+    ],
+    "skippedPages": [],
+    "chunks": 1,
+    "processingMs": 9400,
+    "warnings": [
+      "Strony 11 odczytano przez OCR — tekst może zawierać błędy."
+    ]
+  }
+}

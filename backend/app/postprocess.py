@@ -1,0 +1,88 @@
+"""Deterministyczne porządkowanie wyników AI i kontrola, czy kwoty występują w tekście."""
+
+import re
+from collections.abc import Iterable
+
+from app.schema import Amount, DateItem
+
+# Liczby w zapisie polskim i angielskim: „184 500,00", „2 500 000", „12,300.00", „8600", „4,2".
+_NUMBER = re.compile(
+    r"(?<![\d,.])\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)"  # z separatorami tysięcy
+    r"|(?<![\d,.])\d+(?:[.,]\d+)?"  # zwykła liczba
+)
+_MULTIPLIERS = {"tys": 1e3, "k": 1e3, "mln": 1e6, "m": 1e6, "mld": 1e9, "bn": 1e9}
+_MULTIPLIER_AFTER = re.compile(r"\s*(tys|mln|mld|k|m|bn)\b\.?", re.IGNORECASE)
+
+
+def _candidates(token: str) -> set[float]:
+    """Wszystkie sensowne interpretacje zapisu liczby (separator tysięcy vs dziesiętny)."""
+    compact = token.replace(" ", "").replace("\u00a0", "").replace("\u202f", "")
+    values: set[float] = set()
+    seps = [c for c in compact if c in ",."]
+    if not seps:
+        values.add(float(compact))
+        return values
+    last = compact.rfind(seps[-1])
+    decimals = len(compact) - last - 1
+    # interpretacja: ostatni separator jest dziesiętny
+    if decimals <= 2 or len(set(seps)) == 2:
+        integer = re.sub(r"[.,]", "", compact[:last])
+        values.add(float(f"{integer}.{compact[last + 1 :]}"))
+    # interpretacja: wszystkie separatory to separatory tysięcy
+    if decimals == 3:
+        values.add(float(re.sub(r"[.,]", "", compact)))
+    return values
+
+
+def numbers_in_text(text: str) -> set[float]:
+    found: set[float] = set()
+    for match in _NUMBER.finditer(text):
+        for value in _candidates(match.group(0)):
+            found.add(round(value, 2))
+            multiplier = _MULTIPLIER_AFTER.match(text, match.end())
+            if multiplier:
+                found.add(round(value * _MULTIPLIERS[multiplier.group(1).lower()], 2))
+    return found
+
+
+def ungrounded_amounts(amounts: Iterable[Amount], source_text: str) -> list[Amount]:
+    known = numbers_in_text(source_text)
+    return [a for a in amounts if round(a.value, 2) not in known]
+
+
+def dedupe_strings(items: Iterable[str]) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        clean = " ".join(item.split())
+        key = clean.casefold()
+        if clean and key not in seen:
+            seen.add(key)
+            out.append(clean)
+    return out
+
+
+def dedupe_amounts(amounts: Iterable[Amount]) -> list[Amount]:
+    seen: set[tuple[float, str, str]] = set()
+    out: list[Amount] = []
+    for a in amounts:
+        key = (round(a.value, 2), a.currency, a.context.casefold())
+        if key not in seen:
+            seen.add(key)
+            out.append(a)
+    return out
+
+
+def dedupe_dates(dates: Iterable[DateItem]) -> list[DateItem]:
+    seen: set[tuple[str, str]] = set()
+    out: list[DateItem] = []
+    for d in dates:
+        key = (d.date, d.context.casefold())
+        if key not in seen:
+            seen.add(key)
+            out.append(d)
+    return sorted(out, key=lambda d: d.date)
+
+
+def format_amount(a: Amount) -> str:
+    return f"{a.value:,.2f}".replace(",", " ").replace(".", ",") + f" {a.currency}"

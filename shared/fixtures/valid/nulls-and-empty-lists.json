@@ -1,0 +1,27 @@
+{
+  "document": {
+    "fileName": "umowa.pdf",
+    "pages": 4,
+    "language": "en",
+    "type": "inne",
+    "title": null,
+    "date": null
+  },
+  "summary": "This document describes a project. It lists goals and risks. No amounts are given.",
+  "keyPoints": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g"
+  ],
+  "entities": {
+    "organizations": [],
+    "people": []
+  },
+  "amounts": [],
+  "dates": [],
+  "keywords": []
+}
