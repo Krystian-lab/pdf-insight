@@ -118,7 +118,3 @@ Przegląd bezpieczeństwa (OWASP, prompt injection, infrastruktura) z wynikami t
 - Rozbieżność kwoty zapisanej cyframi i słownie nie jest zgłaszana; przy bardzo słabych skanach OCR potrafi pomylić cyfry w numerach i datach.
 - Wyniki testów brzegowych (skany, 140 stron, puste/uszkodzone/zaszyfrowane pliki, błędne i łamane kwoty): [docs/EDGE_CASES.md](docs/EDGE_CASES.md).
 - PyMuPDF jest na licencji AGPL — w porządku dla publicznego repozytorium, wymagałoby uwagi w produkcie zamkniętym.
-
-## Praca z AI
-
-Zobacz [AI_LOG.md](AI_LOG.md).

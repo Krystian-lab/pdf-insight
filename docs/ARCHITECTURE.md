@@ -57,8 +57,7 @@ pdf-insight/
 │   └── .env.example        GEMINI_API_KEY= ALLOWED_ORIGINS= ...
 ├── shared/fixtures/        przykładowe wyniki valid/invalid — wspólne dla testów Pydantic i Zod
 ├── .github/workflows/      frontend.yml, backend.yml
-├── README.md
-└── AI_LOG.md
+└── README.md
 ```
 
 ## 3. Kontrakt API
@@ -254,7 +253,7 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 9. `ci:` workflowy + **pierwszy deploy obu części** (← tu demo już spełnia MUST)
 10. `feat:` OCR (F-10) → map-reduce (F-08) → historia (F-09)
 11. `feat:` post-processing / ostrzeżenia, dopracowanie UX
-12. `docs:` README (zrzut ekranu), AI_LOG.md
+12. `docs:` README (zrzut ekranu)
 
 ## 10. Decyzje
 
