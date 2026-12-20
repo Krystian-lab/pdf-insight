@@ -75,12 +75,10 @@ return a JSON object with a short summary and structured data.
 - summary: 3 to 5 complete sentences describing what the document is, who the parties are and \
 the most important facts (amounts, dates, obligations).
 - keyPoints: 3 to 7 short, concrete facts.
-- amounts: the most important monetary amounts (max 25), each with a short context, listed \
-from most to least important. If there are more, drop first company registration data (share \
-capital), then derived amounts (VAT, gross equivalents, per-instalment splits); never drop \
-amounts from annexes or amendments.
-- dates: the most important dates (max 25), each with a short context, listed from most to \
-least important (signing, start, end, deadlines, annex dates first).
+- amounts: the most important monetary amounts (max 25), each with a short context. If there \
+are more, drop first company registration data (share capital), then derived amounts (VAT, \
+gross equivalents, per-instalment splits); never drop amounts from annexes or amendments.
+- dates: the most important dates (max 25), each with a short context.
 - keywords: 3 to 10 keywords.
 - document.title: the document's own title if it has one, otherwise null.
 - document.date: the date the document was issued/signed, otherwise null."""
@@ -92,8 +90,8 @@ document. Extract data only from this fragment.
 {rules}
 - summary: 2 to 3 sentences summarising this fragment only.
 - hints: document-level metadata if visible in this fragment, otherwise null.
-- amounts / dates: the most important ones in this fragment (max 15 each), from most to least \
-important; skip company registration data such as share capital.
+- amounts / dates: the most important ones in this fragment (max 15 each); skip company \
+registration data such as share capital.
 - keywords: up to 8."""
 
 SYSTEM_REDUCE = """\
