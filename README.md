@@ -113,6 +113,8 @@ Wdrożenie (GCP + GitHub): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - Limity żądań są liczone w pamięci instancji (bez Redisa) — przy kilku instancjach są przybliżone.
 - Licznik zdań jest heurystyczny; nietypowe skróty mogą zaniżyć lub zawyżyć liczbę zdań (wtedy działa ponowna próba).
 - Treść podsumowania generuje model — mimo zabezpieczeń może zawierać błędy; kwoty niepotwierdzone w tekście są oznaczane ostrzeżeniem.
+- Rozbieżność kwoty zapisanej cyframi i słownie nie jest zgłaszana; przy bardzo słabych skanach OCR potrafi pomylić cyfry w numerach i datach.
+- Wyniki testów brzegowych (skany, 140 stron, puste/uszkodzone/zaszyfrowane pliki, błędne i łamane kwoty): [docs/EDGE_CASES.md](docs/EDGE_CASES.md).
 - PyMuPDF jest na licencji AGPL — w porządku dla publicznego repozytorium, wymagałoby uwagi w produkcie zamkniętym.
 
 ## Praca z AI
