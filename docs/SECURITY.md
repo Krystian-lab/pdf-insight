@@ -17,7 +17,7 @@ zaakceptowane · — nie dotyczy tej architektury.
 | `pip-audit`, `npm audit`, gitleaks (CI) | Znane podatności w zależnościach i sekrety w historii Git. |
 | Przegląd kodu | `grep` po niebezpiecznych wywołaniach (`subprocess`, `eval`, `pickle`, `open`, `dangerouslySetInnerHTML`, …) i analiza przepływu danych. |
 
-Wynik: sondy HTTP na produkcji przed poprawkami 28/29 (jedyny błąd: cross-site POST, poprawka 4), lokalnie po poprawkach 27/27; prompt injection 6/6,
+Wynik: sondy HTTP na produkcji przed poprawkami 28/29 (jedyny błąd: cross-site POST, poprawka 4), po wdrożeniu poprawek 27/27 (lokalnie i na produkcji, bez testu limitu); prompt injection 6/6,
 XSS 0 wykonanych skryptów, `pip-audit` i `npm audit` — 0 podatności.
 
 ## Znalezione i naprawione
