@@ -2,14 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonFileName, toJson } from '../src/lib/download';
 import { MAX_FILE_BYTES, validatePdfFile } from '../src/lib/fileValidation';
 import { formatAmount, formatDate } from '../src/lib/format';
-import {
-  HISTORY_KEY,
-  HISTORY_LIMIT,
-  addToHistory,
-  clearHistory,
-  loadHistory,
-  removeFromHistory,
-} from '../src/lib/history';
+import { HISTORY_KEY, HISTORY_LIMIT, createHistoryRepository } from '../src/lib/history';
 import type { AnalysisResult } from '../src/lib/schema';
 import { validResult } from './fixtures';
 
@@ -43,20 +36,21 @@ describe('validatePdfFile', () => {
 
 describe('historia w localStorage', () => {
   const result = () => validResult() as AnalysisResult;
+  const repo = createHistoryRepository();
 
   beforeEach(() => localStorage.clear());
 
   it('zapisuje najnowszy wpis na początku', () => {
-    addToHistory(result(), 1);
+    repo.add(result(), 1);
     const second = { ...result(), document: { ...result().document, fileName: 'b.pdf' } };
-    const entries = addToHistory(second, 2);
+    const entries = repo.add(second, 2);
     expect(entries.map((e) => e.result.document.fileName)).toEqual(['b.pdf', 'umowa.pdf']);
-    expect(loadHistory()).toHaveLength(2);
+    expect(repo.load()).toHaveLength(2);
   });
 
   it(`trzyma maksymalnie ${HISTORY_LIMIT} wpisów`, () => {
-    for (let i = 0; i < HISTORY_LIMIT + 3; i += 1) addToHistory(result(), i);
-    expect(loadHistory()).toHaveLength(HISTORY_LIMIT);
+    for (let i = 0; i < HISTORY_LIMIT + 3; i += 1) repo.add(result(), i);
+    expect(repo.load()).toHaveLength(HISTORY_LIMIT);
   });
 
   it('pomija uszkodzone wpisy i zepsuty JSON', () => {
@@ -64,21 +58,21 @@ describe('historia w localStorage', () => {
       HISTORY_KEY,
       JSON.stringify([{ id: 'x', savedAt: 1, result: { summary: 'zepsute' } }, 'śmieci']),
     );
-    expect(loadHistory()).toEqual([]);
+    expect(repo.load()).toEqual([]);
     localStorage.setItem(HISTORY_KEY, '{nie json');
-    expect(loadHistory()).toEqual([]);
+    expect(repo.load()).toEqual([]);
   });
 
   it('usuwa pojedynczy wpis i czyści całość', () => {
-    const [entry] = addToHistory(result());
-    addToHistory(result());
-    expect(removeFromHistory(entry!.id)).toHaveLength(1);
-    clearHistory();
-    expect(loadHistory()).toEqual([]);
+    const [entry] = repo.add(result());
+    repo.add(result());
+    expect(repo.remove(entry!.id)).toHaveLength(1);
+    repo.clear();
+    expect(repo.load()).toEqual([]);
   });
 
   it('przy przepełnieniu usuwa najstarsze wpisy', () => {
-    for (let i = 0; i < 3; i += 1) addToHistory(result(), i);
+    for (let i = 0; i < 3; i += 1) repo.add(result(), i);
     const original = Storage.prototype.setItem;
     const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
       this: Storage,
@@ -90,10 +84,29 @@ describe('historia w localStorage', () => {
       }
       original.call(this, key, value);
     });
-    const entries = addToHistory(result(), 9);
+    const entries = repo.add(result(), 9);
     spy.mockRestore();
     expect(entries).toHaveLength(2);
     expect(entries[0]?.savedAt).toBe(9);
+  });
+});
+
+describe('repozytorium historii z wstrzykniętym magazynem', () => {
+  it('działa na dowolnym Storage i bez magazynu', () => {
+    const memory = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => memory.get(k) ?? null,
+      setItem: (k: string, v: string) => void memory.set(k, v),
+      removeItem: (k: string) => void memory.delete(k),
+    } as Storage;
+    const repo = createHistoryRepository(() => storage);
+    repo.add(validResult() as AnalysisResult);
+    expect(repo.load()).toHaveLength(1);
+    expect(memory.has(HISTORY_KEY)).toBe(true);
+
+    const noStorage = createHistoryRepository(() => null);
+    expect(noStorage.add(validResult() as AnalysisResult)).toHaveLength(1);
+    expect(noStorage.load()).toEqual([]);
   });
 });
 

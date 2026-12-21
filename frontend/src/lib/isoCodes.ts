@@ -1,4 +1,4 @@
-// Wygenerowane z backend/app/iso_codes.py — listy muszą być identyczne (kontrakt walidacji).
+// Wygenerowane z backend/app/domain/iso_codes.py — listy muszą być identyczne (kontrakt walidacji).
 
 const words = (s: string): string[] => s.trim().split(/\s+/);
 

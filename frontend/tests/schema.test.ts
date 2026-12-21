@@ -51,7 +51,7 @@ describe('reguły schematu', () => {
   });
 });
 
-describe('countSentences — zgodny z backend/app/sentences.py', () => {
+describe('countSentences — zgodny z backend/app/domain/sentences.py', () => {
   it.each([
     ['', 0],
     ['Jedno zdanie bez kropki', 1],

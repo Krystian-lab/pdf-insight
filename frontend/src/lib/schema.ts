@@ -1,4 +1,4 @@
-// Kontrakt wyniku analizy (sekcja 04 briefu). Reguły muszą być zgodne z backend/app/schema.py —
+// Kontrakt wyniku analizy (sekcja 04 briefu). Reguły muszą być zgodne z backend/app/domain/schema.py —
 // pilnują tego wspólne pliki shared/fixtures sprawdzane w Vitest i pytest.
 import { z } from 'zod';
 import { CURRENCY_CODES, DOCUMENT_TYPES, LANGUAGE_CODES } from './isoCodes';

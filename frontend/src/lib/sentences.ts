@@ -1,4 +1,4 @@
-// Licznik zdań — ten sam algorytm co backend/app/sentences.py.
+// Licznik zdań — ten sam algorytm co backend/app/domain/sentences.py.
 // Zdanie kończy . ! ? lub …, po którym jest biały znak i wielka litera / cyfra / cudzysłów —
 // chyba że kropka zamyka skrót stojący zwykle przed nazwą własną („ul. Portowa") albo inicjał.
 

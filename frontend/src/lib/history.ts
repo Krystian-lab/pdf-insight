@@ -1,4 +1,6 @@
-// Historia analiz w localStorage (F-09). Zapisujemy tylko wynik JSON, nigdy samego pliku PDF.
+// Historia analiz (F-09) — wzorzec Repository. Zapisujemy tylko wynik JSON, nigdy pliku PDF.
+// Komponenty znają interfejs HistoryRepository, a nie localStorage: magazyn jest wstrzykiwany
+// (w testach — pamięć), a walidacja Zod chroni przed uszkodzonymi lub starymi wpisami.
 import { analysisResultSchema, type AnalysisResult } from './schema';
 
 export const HISTORY_KEY = 'pdf-insight:history:v1';
@@ -10,17 +12,31 @@ export interface HistoryEntry {
   result: AnalysisResult;
 }
 
-function storage(): Storage | null {
+export interface HistoryRepository {
+  load(): HistoryEntry[];
+  add(result: AnalysisResult, now?: number): HistoryEntry[];
+  remove(id: string): HistoryEntry[];
+  clear(): HistoryEntry[];
+}
+
+/** Magazyn przeglądarki albo null (np. tryb prywatny z zablokowanym storage). */
+export type StorageProvider = () => Storage | null;
+
+const browserStorage: StorageProvider = () => {
   try {
     return window.localStorage;
   } catch {
-    return null; // np. tryb prywatny z zablokowanym storage
+    return null;
   }
+};
+
+function newId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-/** Czyta historię; uszkodzone lub niezgodne ze schematem wpisy są pomijane. */
-export function loadHistory(): HistoryEntry[] {
-  const raw = storage()?.getItem(HISTORY_KEY);
+function parseEntries(raw: string | null | undefined): HistoryEntry[] {
   if (!raw) return [];
   let parsed: unknown;
   try {
@@ -41,39 +57,40 @@ export function loadHistory(): HistoryEntry[] {
   return entries.slice(0, HISTORY_LIMIT);
 }
 
-function persist(entries: HistoryEntry[]): HistoryEntry[] {
-  const store = storage();
-  if (!store) return entries;
-  let toSave = entries;
-  // Przy przepełnieniu usuwamy najstarsze wpisy, aż zapis się zmieści.
-  while (toSave.length > 0) {
-    try {
-      store.setItem(HISTORY_KEY, JSON.stringify(toSave));
-      return toSave;
-    } catch {
-      toSave = toSave.slice(0, -1);
+export function createHistoryRepository(
+  storage: StorageProvider = browserStorage,
+): HistoryRepository {
+  const load = () => parseEntries(storage()?.getItem(HISTORY_KEY));
+
+  const persist = (entries: HistoryEntry[]): HistoryEntry[] => {
+    const store = storage();
+    if (!store) return entries;
+    let toSave = entries;
+    // Przy przepełnieniu usuwamy najstarsze wpisy, aż zapis się zmieści.
+    while (toSave.length > 0) {
+      try {
+        store.setItem(HISTORY_KEY, JSON.stringify(toSave));
+        return toSave;
+      } catch {
+        toSave = toSave.slice(0, -1);
+      }
     }
-  }
-  store.removeItem(HISTORY_KEY);
-  return [];
-}
+    store.removeItem(HISTORY_KEY);
+    return [];
+  };
 
-function newId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-export function addToHistory(result: AnalysisResult, now: number = Date.now()): HistoryEntry[] {
-  const entry: HistoryEntry = { id: newId(), savedAt: now, result };
-  return persist([entry, ...loadHistory()].slice(0, HISTORY_LIMIT));
-}
-
-export function removeFromHistory(id: string): HistoryEntry[] {
-  return persist(loadHistory().filter((e) => e.id !== id));
-}
-
-export function clearHistory(): HistoryEntry[] {
-  storage()?.removeItem(HISTORY_KEY);
-  return [];
+  return {
+    load,
+    add(result, now = Date.now()) {
+      const entry: HistoryEntry = { id: newId(), savedAt: now, result };
+      return persist([entry, ...load()].slice(0, HISTORY_LIMIT));
+    },
+    remove(id) {
+      return persist(load().filter((e) => e.id !== id));
+    },
+    clear() {
+      storage()?.removeItem(HISTORY_KEY);
+      return [];
+    },
+  };
 }
