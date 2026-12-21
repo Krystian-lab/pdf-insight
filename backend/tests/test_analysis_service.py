@@ -1,5 +1,6 @@
 import json
 import re
+import time
 
 import pytest
 
@@ -164,3 +165,14 @@ def test_strategy_depends_on_text_length(settings: Settings) -> None:
     strategy = choose_strategy(long, settings)
     assert isinstance(strategy, MapReduce)
     assert strategy.chunks > 1
+
+
+async def test_time_spent_on_reading_counts_against_the_deadline(settings: Settings) -> None:
+    gen = FakeGenerator([json.dumps(llm_payload())])
+    service = AnalysisService(settings, reader=_NoReader(), generator=gen)
+    started = time.monotonic() - settings.total_timeout_s - 1  # odczyt i OCR zjadły cały budżet
+    with pytest.raises(AppError) as err:
+        await service.analyze_extracted(_doc(), file_name="umowa.pdf", started=started)
+    assert err.value.code == "AI_TIMEOUT"
+    assert gen.calls == []
+

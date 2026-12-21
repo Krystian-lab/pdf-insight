@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     ocr_languages: str = "pol+eng"
     ocr_dpi: int = 300
     ocr_max_pages: int = 10
-    ocr_time_budget_s: float = 15.0
+    ocr_time_budget_s: float = 12.0
     ocr_workers: int = 2
     ocr_min_page_chars: int = 30
     tesseract_cmd: str | None = None
@@ -43,8 +43,10 @@ class Settings(BaseSettings):
     chunk_chars: int = 40_000
     max_parallel_chunks: int = 4
 
-    llm_call_timeout_s: float = 25.0
-    total_timeout_s: float = 50.0
+    # Wymóg briefu: wynik w < 30 s. total_timeout_s to termin dla całego żądania (odczyt, OCR i
+    # wszystkie wywołania modelu); po jego przekroczeniu klient dostaje AI_TIMEOUT, a nie czeka.
+    llm_call_timeout_s: float = 20.0
+    total_timeout_s: float = 28.0
 
     rate_limit_per_ip: str = "5/minute;30/day"
     global_daily_limit: int = 200

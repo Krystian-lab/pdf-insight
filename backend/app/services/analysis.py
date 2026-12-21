@@ -25,13 +25,17 @@ class AnalysisService:
         self._llm = StructuredLlm(generator)
 
     async def analyze(self, data: bytes, *, file_name: str) -> AnalysisResult:
+        started = time.monotonic()
         # PyMuPDF i Tesseract blokują — poza pętlą zdarzeń, żeby serwer obsługiwał inne żądania.
         extracted = await asyncio.to_thread(self._reader.extract, data)
-        return await self.analyze_extracted(extracted, file_name=file_name)
+        return await self.analyze_extracted(extracted, file_name=file_name, started=started)
 
-    async def analyze_extracted(self, extracted: ExtractedPdf, *, file_name: str) -> AnalysisResult:
+    async def analyze_extracted(
+        self, extracted: ExtractedPdf, *, file_name: str, started: float | None = None
+    ) -> AnalysisResult:
         settings = self._settings
-        started = time.monotonic()
+        if started is None:
+            started = time.monotonic()
         warnings = list(extracted.warnings)
 
         pages, truncated = chunking.truncate_pages(extracted.pages, settings.max_text_chars)
@@ -43,7 +47,11 @@ class AnalysisService:
 
         strategy = choose_strategy(pages, settings)
         try:
-            async with asyncio.timeout(settings.total_timeout_s):
+            # Jeden termin na całe żądanie: czas odczytu i OCR pomniejsza budżet dla modelu.
+            remaining = settings.total_timeout_s - (time.monotonic() - started)
+            if remaining <= 0:
+                raise TimeoutError
+            async with asyncio.timeout(remaining):
                 analysis, model = await strategy.run(self._llm)
         except TimeoutError as exc:
             raise AppError("AI_TIMEOUT") from exc

@@ -3,7 +3,7 @@ import { messages } from '../lib/messages';
 import { validateAnalysis, type AnalysisResult } from '../lib/schema';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
-const REQUEST_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 60_000; // wysyłka pliku + cold start; serwer sam kończy po 28 s
 
 export class ApiError extends Error {
   constructor(
