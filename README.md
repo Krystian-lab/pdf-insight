@@ -33,15 +33,17 @@ React SPA (GitHub Pages) ──POST /api/analyze──▶ FastAPI (Cloud Run) �
 frontend/   React 19 + Vite + TypeScript strict — src/{api,components,hooks,lib,state}, testy Vitest
 backend/    Python 3.14 + FastAPI — app/{api,services,adapters,domain} + main.py (składanie zależności)
 shared/     fixtures/{valid,invalid}/*.json — wspólny kontrakt schematu dla pytest i Vitest
-docs/       REQUIREMENTS, ARCHITECTURE, DEPLOYMENT, SECURITY, QUALITY, EDGE_CASES
+docs/       REQUIREMENTS, ARCHITECTURE, DESIGN, DEPLOYMENT, SECURITY, QUALITY, EDGE_CASES
 scripts/    testy na żywym API: przypadki brzegowe, ocena jakości, sondy bezpieczeństwa
+AI_LOG.md   jak pracowałem z AI: narzędzia, kluczowe prompty, błędy AI i ich poprawki
+CLAUDE.md   reguły i polecenia dla agentów AI pracujących w tym repozytorium
 ```
 
 Pełny opis i uzasadnienia: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Najważniejsze decyzje:
 
 - **Backend w Pythonie na Cloud Run** — GitHub Pages hostuje tylko statyczne pliki, a klucz API musi zostać na serwerze. Cloud Run ma darmowy limit i krótki cold start (Render Free usypia na ~50 s, co łamie wymóg < 30 s). Frontend dodatkowo „budzi" backend przy wejściu na stronę.
 - **Ekstrakcja i OCR na serwerze** — jedna ścieżka dla tekstu i skanów; do modelu zawsze trafia sam tekst, więc ochrona przed prompt injection i kontrola kwot działają tak samo dla stron ze skanu.
-- **Gemini 3.5 Flash-Lite + structured output** (`response_json_schema`, `thinking_level=minimal`) — darmowy plan, model nie może zwrócić prozy. Na pliku testowym: ok. 5–8 s (pełny Flash: ~23 s, za blisko limitu 30 s). Przy przeciążeniu (503) jedno ponowienie po 1,5 s, potem fallback na `gemini-3.5-flash`. (`gemini-2.5-flash` nie jest już dostępny dla nowych kont.)
+- **Gemini 3.5 Flash-Lite + structured output** (`response_json_schema`, `thinking_level=minimal`) — darmowy plan, model nie może zwrócić prozy. Na pliku testowym: ok. 5–8 s (pełny Flash: ~23 s, za blisko limitu 30 s). Przy przeciążeniu (503) jedno ponowienie po 1,5 s, potem fallback na `gemini-3.5-flash`; przy przekroczeniu czasu fallbacku nie ma, bo wolniejszy model nie zmieściłby się w 28 s. (`gemini-2.5-flash` nie jest już dostępny dla nowych kont.)
 - **`fileName` i `pages` ustala kod**, nie model.
 - **Dwie warstwy walidacji** z tymi samymi regułami (w tym licznik zdań odporny na „ul.", „A. Kowalczyk", „12.03.2026 r.") i wspólnymi fixtures.
 - **Kontrola ugruntowania**: każda kwota jest szukana w tekście źródłowym (także w formatach `184 500,00`, `12,300.00`, `4,2 mln`); brak dopasowania → ostrzeżenie w `meta.warnings`.
@@ -118,4 +120,4 @@ Wdrożenie (GCP + GitHub): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - Wyniki testów brzegowych (skany, 140 stron, puste/uszkodzone/zaszyfrowane pliki, błędne i łamane kwoty): [docs/EDGE_CASES.md](docs/EDGE_CASES.md).
 - PyMuPDF jest na licencji AGPL — w porządku dla publicznego repozytorium, wymagałoby uwagi w produkcie zamkniętym.
 
-Szczegóły: bezpieczeństwo — [docs/SECURITY.md](docs/SECURITY.md), jakość odpowiedzi AI — [docs/QUALITY.md](docs/QUALITY.md).
+Szczegóły: bezpieczeństwo — [docs/SECURITY.md](docs/SECURITY.md), jakość odpowiedzi AI — [docs/QUALITY.md](docs/QUALITY.md), warstwy kodu i wzorce — [docs/DESIGN.md](docs/DESIGN.md).
