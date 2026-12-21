@@ -7,6 +7,7 @@ to nowa klasa, bez zmian w serwisie.
 
 import asyncio
 from collections import Counter
+from itertools import zip_longest
 from typing import Protocol
 
 from app.config import Settings
@@ -50,12 +51,19 @@ class AnalysisStrategy(Protocol):
     @property
     def chunks(self) -> int: ...
 
+    @property
+    def warnings(self) -> list[str]: ...
+
     async def run(self, llm: StructuredLlm) -> tuple[LlmAnalysis, str]: ...
 
 
 class SinglePass:
     def __init__(self, text: str) -> None:
         self._text = text
+
+    @property
+    def warnings(self) -> list[str]:
+        return []
 
     @property
     def chunks(self) -> int:
@@ -79,6 +87,11 @@ class MapReduce:
     def __init__(self, parts: list[str], max_parallel: int) -> None:
         self._parts = parts
         self._max_parallel = max_parallel
+        self._warnings: list[str] = []
+
+    @property
+    def warnings(self) -> list[str]:
+        return list(self._warnings)
 
     @property
     def chunks(self) -> int:
@@ -106,7 +119,23 @@ class MapReduce:
                 )
             return result
 
-        return list(await asyncio.gather(*(extract(i, t) for i, t in enumerate(self._parts))))
+        results = await asyncio.gather(
+            *(extract(i, t) for i, t in enumerate(self._parts)), return_exceptions=True
+        )
+        ok = [r for r in results if isinstance(r, ChunkExtraction)]
+        failed = [i + 1 for i, r in enumerate(results) if not isinstance(r, ChunkExtraction)]
+        if not ok:
+            # Nic się nie udało — przekazujemy pierwszy błąd (np. LlmCallError, AppError).
+            first = next(r for r in results if isinstance(r, BaseException))
+            raise first
+        if failed:
+            # Jeden nieudany fragment nie przekreśla analizy, ale użytkownik musi o tym wiedzieć.
+            listed = ", ".join(map(str, failed))
+            self._warnings.append(
+                f"Nie udało się przeanalizować fragmentów dokumentu: {listed} z {total}. "
+                "Wynik może być niepełny."
+            )
+        return ok
 
     @staticmethod
     async def _reduce(
@@ -140,10 +169,17 @@ class MapReduce:
                 organizations=[o for e in extractions for o in e.entities.organizations],
                 people=[p for e in extractions for p in e.entities.people],
             ),
-            amounts=[a for e in extractions for a in e.amounts],
-            dates=[d for e in extractions for d in e.dates],
+            # Na przemian z każdego fragmentu: późniejszy limit 25 pozycji nie może wyciąć
+            # końca dokumentu (np. aneksu), jak przy prostym sklejeniu w kolejności fragmentów.
+            amounts=_round_robin([e.amounts for e in extractions]),
+            dates=_round_robin([e.dates for e in extractions]),
             keywords=dedupe_strings([*overview.keywords, *chunk_keywords])[:12],
         )
+
+
+def _round_robin[T](lists: list[list[T]]) -> list[T]:
+    """[[a1, a2], [b1], [c1, c2]] -> [a1, b1, c1, a2, c2]."""
+    return [item for group in zip_longest(*lists) for item in group if item is not None]
 
 
 def choose_strategy(pages: list[PageText], settings: Settings) -> AnalysisStrategy:

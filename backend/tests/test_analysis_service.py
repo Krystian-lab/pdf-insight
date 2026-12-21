@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from collections.abc import Callable
 
 import pytest
 
@@ -176,3 +177,59 @@ async def test_time_spent_on_reading_counts_against_the_deadline(settings: Setti
     assert err.value.code == "AI_TIMEOUT"
     assert gen.calls == []
 
+
+def _chunked_reply(
+    amounts_per_chunk: int, failing: frozenset[int] = frozenset()
+) -> Callable[[str, JsonSchema], str]:
+    def reply(prompt: str, schema: JsonSchema) -> str:
+        if schema is llm.CHUNK_SCHEMA:
+            n = re.search(r"Fragment (\d+) of", prompt)
+            idx = int(n.group(1)) if n else 0
+            if idx in failing:
+                raise AppError("AI_UNAVAILABLE")
+            amounts = [
+                {"value": idx * 1000 + j, "currency": "PLN", "context": f"fragment {idx}"}
+                for j in range(amounts_per_chunk)
+            ]
+            return json.dumps(
+                {
+                    "summary": f"Fragment {idx}.",
+                    "hints": {"language": "pl", "type": "umowa", "title": None, "date": None},
+                    "entities": {"organizations": [], "people": []},
+                    "amounts": amounts,
+                    "dates": [],
+                    "keywords": [],
+                }
+            )
+        payload = llm_payload()
+        return json.dumps({k: payload[k] for k in ("document", "summary", "keyPoints", "keywords")})
+
+    return reply
+
+
+async def test_map_reduce_keeps_amounts_from_the_last_fragment(settings: Settings) -> None:
+    settings.single_pass_max_chars = 1000
+    settings.chunk_chars = 800
+    gen = FakeGenerator(_chunked_reply(amounts_per_chunk=10))
+    result = await _run(_doc("x" * 700, pages=4), gen, settings)
+    assert len(result.amounts) == 25  # 40 kwot z 4 fragmentów, limit 25
+    from_last = [a for a in result.amounts if a.context == "fragment 4"]
+    assert len(from_last) >= 6  # przy sklejeniu w kolejności fragmentów byłoby 0
+
+
+async def test_map_reduce_survives_one_failed_fragment(settings: Settings) -> None:
+    settings.single_pass_max_chars = 1000
+    settings.chunk_chars = 800
+    gen = FakeGenerator(_chunked_reply(amounts_per_chunk=2, failing=frozenset({3})))
+    result = await _run(_doc("x" * 700, pages=4), gen, settings)
+    assert {a.context for a in result.amounts} == {"fragment 1", "fragment 2", "fragment 4"}
+    assert any("fragmentów dokumentu: 3 z 4" in w for w in _meta(result).warnings)
+
+
+async def test_map_reduce_fails_when_every_fragment_fails(settings: Settings) -> None:
+    settings.single_pass_max_chars = 1000
+    settings.chunk_chars = 800
+    gen = FakeGenerator(_chunked_reply(2, failing=frozenset({1, 2, 3, 4})))
+    with pytest.raises(AppError) as err:
+        await _run(_doc("x" * 700, pages=4), gen, settings)
+    assert err.value.code == "AI_UNAVAILABLE"

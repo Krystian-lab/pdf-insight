@@ -56,6 +56,7 @@ class AnalysisService:
         except TimeoutError as exc:
             raise AppError("AI_TIMEOUT") from exc
 
+        warnings.extend(strategy.warnings)
         ctx = Context(source_text="\n".join(p.text for p in pages), warnings=warnings)
         analysis = postprocess(analysis, ctx)
 
