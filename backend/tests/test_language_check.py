@@ -4,17 +4,22 @@ import pytest
 
 from app.domain.language import detect_other_language
 from app.domain.schema import LlmAnalysis
-from app.services.strategies import language_problems
+from app.services.passes import language_problems
 from app.services.structured import StructuredLlm
 from tests.conftest import FakeGenerator, llm_payload
 
+
+def _check(r: LlmAnalysis) -> str | None:
+    return language_problems(r.summary, r.keyPoints, r.document.language)
+
+
 EN = (
-    "This document is a framework agreement between Nordwave Logistics and Kwadrat Software. "
+    "This document is a framework agreement between Alfa Logistyka and Beta Software. "
     "The agreement includes project phases and the remuneration for the implementation. "
     "It was signed in Gdańsk on 12 March 2026."
 )
 PL = (
-    "Umowa ramowa pomiędzy Nordwave Logistics a Kwadrat Software dotyczy wdrożenia systemu CRM. "
+    "Umowa ramowa pomiędzy Alfa Logistyka a Beta Software dotyczy wdrożenia systemu CRM. "
     "Wynagrodzenie za wdrożenie wynosi 184 500,00 zł netto. Umowa obowiązuje od 1 kwietnia 2026 r."
 )
 
@@ -44,7 +49,7 @@ def _payload(summary: str) -> str:
 async def test_summary_in_wrong_language_is_retried_once() -> None:
     gen = FakeGenerator([_payload(EN), _payload(PL)])
     result, _ = await StructuredLlm(gen).generate(
-        LlmAnalysis, system="s", prompt="p", schema={}, soft_check=language_problems
+        LlmAnalysis, system="s", prompt="p", schema={}, soft_check=_check
     )
     assert result.summary == PL
     assert len(gen.calls) == 2
@@ -55,6 +60,6 @@ async def test_summary_in_wrong_language_is_retried_once() -> None:
 async def test_wrong_language_twice_is_accepted_not_failed() -> None:
     gen = FakeGenerator([_payload(EN), _payload(EN)])
     result, _ = await StructuredLlm(gen).generate(
-        LlmAnalysis, system="s", prompt="p", schema={}, soft_check=language_problems
+        LlmAnalysis, system="s", prompt="p", schema={}, soft_check=_check
     )
     assert result.summary == EN

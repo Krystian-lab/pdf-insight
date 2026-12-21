@@ -1,8 +1,8 @@
 """Czy tekst wygenerowany przez model jest w języku dokumentu.
 
-Model czasem pisze podsumowanie po angielsku, gdy w polskim dokumencie jest angielski fragment
-(np. „Executive summary”). Pełna detekcja języka byłaby przesadą — wystarczą częste słowa
-funkcyjne dwóch języków, których dotyczy ryzyko.
+Model czasem pisze podsumowanie po angielsku, gdy w polskim dokumencie jest dłuższy angielski
+fragment. Pełna detekcja języka byłaby przesadą — wystarczą najczęstsze słowa funkcyjne dwóch
+języków, których dotyczy ryzyko. Dla innych języków kontrola nic nie zgłasza.
 """
 
 import re
@@ -11,13 +11,13 @@ _STOPWORDS: dict[str, frozenset[str]] = {
     "pl": frozenset(
         (  # noqa: SIM905 — lista słów czytelniejsza jako tekst
             "i w z na do się oraz jest są dla przez od po że to nie a o za który która które "
-            "jego jej ich też także umowa umowy wynosi"
+            "jego jej ich też także jak tylko być został została"
         ).split()
     ),
     "en": frozenset(
         (  # noqa: SIM905
             "the and of to is are for with between by from that this which its their "
-            "agreement amount includes"
+            "be has have was were will"
         ).split()
     ),
 }
