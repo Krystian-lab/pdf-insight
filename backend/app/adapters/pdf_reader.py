@@ -198,14 +198,14 @@ class PyMuPdfReader:
         result.skipped_pages.extend(skipped)
         if result.ocr_pages:
             result.warnings.append(
-                f"Strony {_pages(result.ocr_pages)} odczytano przez OCR — tekst może zawierać "
+                f"{_pages_subject(result.ocr_pages)} odczytano przez OCR — tekst może zawierać "
                 "błędy."
             )
         if low_quality:
             result.warnings.append(f"Niska jakość skanu na stronach {_pages(sorted(low_quality))}.")
         if skipped:
             result.warnings.append(
-                f"Strony {_pages(skipped)} pominięto (limit OCR: {settings.ocr_max_pages} stron / "
+                f"{_pages_subject(skipped)} pominięto (limit OCR: {settings.ocr_max_pages} stron / "
                 f"{settings.ocr_time_budget_s:.0f} s)."
             )
 
@@ -219,3 +219,8 @@ def _alnum_count(text: str) -> int:
 
 def _pages(numbers: list[int]) -> str:
     return ", ".join(str(n) for n in numbers)
+
+
+def _pages_subject(numbers: list[int]) -> str:
+    """Podmiot zdania w poprawnej liczbie: „Stronę 11” albo „Strony 3, 4”."""
+    return f"{'Stronę' if len(numbers) == 1 else 'Strony'} {_pages(numbers)}"

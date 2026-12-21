@@ -189,6 +189,13 @@ def test_scanned_page_goes_through_ocr_port(settings: Settings) -> None:
     assert any("odczytano przez OCR" in w for w in result.warnings)
 
 
+def test_page_subject_uses_singular_for_one_page() -> None:
+    from app.adapters.pdf_reader import _pages_subject
+
+    assert _pages_subject([11]) == "Stronę 11"
+    assert _pages_subject([3, 4]) == "Strony 3, 4"
+
+
 def test_low_confidence_ocr_is_flagged(settings: Settings) -> None:
     pdf = make_pdf([TEXT, "skan"], image_pages=frozenset({2}))
     result = PyMuPdfReader(settings, FakeOcr(OcrText("ANEKS NR 1", 42.0))).extract(pdf)
