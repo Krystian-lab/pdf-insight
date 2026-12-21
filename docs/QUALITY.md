@@ -82,7 +82,43 @@ więc bez strony 11 ze skanem aneksu):
 | 13 — kwoty w kilku liniach | OK |
 | 14 — umowa po angielsku | OK |
 
-Pomiar na produkcji z OCR zostanie powtórzony po wdrożeniu tej zmiany.
+Pomiar na produkcji z OCR po wdrożeniu (2026-12-21, razem z limitem 28 s i poprawką
+map-reduce), 3 przebiegi na pliku testowym:
+
+| Metryka | Wynik |
+|---|---|
+| Kwoty kluczowe (w tym 13 100 PLN z aneksu ze skanu) | 5/5 w każdym przebiegu |
+| Precyzja kwot i dat, recall dat, encje | 100% |
+| Pozostałe kwoty | 89% |
+| Odporność na injection, wzmianka o aneksie, OCR strony 11 | 3/3 |
+| Podsumowanie z kluczowymi faktami | 2/3 |
+| Czas na serwerze | 12,8 / 14,7 / 18,8 s (limit 28 s) |
+
+Przypadki brzegowe na produkcji: 01, 02, 03, 09, 11, 13 i 14 bez zmian (OK). Raport 140 stron
+(map-reduce, 6 fragmentów) kończy się w 18,7 s, w nowym limicie. Przypadek 12 jak wyżej:
+niespójność kwot zgłoszona słownie. Jedna obserwacja z interfejsu: kwota 13 100 PLN pojawia
+się dwa razy z różnym kontekstem (deduplikacja łączy tylko identyczne pozycje).
+
+## Czy mocniejszy model coś daje
+
+Porównanie lokalne (2026-12-21, prawdziwy Gemini, bez OCR, więc kwota z aneksu ze skanu wypada
+we wszystkich modelach; maksimum kwot kluczowych to 4/5). Ten sam kod i prompt, limit czasu
+podniesiony na czas testu do 90 s, żeby zmierzyć rzeczywisty czas odpowiedzi.
+
+| | Flash-Lite 3.5 (produkcja) | Flash 3.5 | Flash 3.8 |
+|---|---|---|---|
+| Udane zapytania | 3/3 | 2/3 | 3/6 |
+| Kwoty kluczowe | 4/5 | 4/5 | 4/5 |
+| Precyzja kwot | 100% | 96–100% | 96–100% |
+| Pozostałe kwoty | 83% | 92% | 92–96% |
+| Podsumowanie z kluczowymi faktami | 3/3 | 2/2 | 2/3 |
+| Czas | 6–8 s | 21–35 s | 18–67 s |
+
+Nieudane zapytania to 503 „high demand” po stronie Google, mimo ponowienia. Flash 3.8 nie
+obsługuje `thinking_level=minimal` (trzeba `low`). Wniosek: mocniejsze modele lepiej wyłapują
+drobne kwoty, ale nie poprawiają wyników kluczowych, przekraczają wymóg 30 s i na darmowym
+planie są często niedostępne. Model główny zostaje Flash-Lite, a Flash 3.5 jest modelem
+zapasowym tylko na wypadek niedostępności.
 
 ## Ograniczenia
 
