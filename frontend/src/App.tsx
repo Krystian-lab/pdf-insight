@@ -18,6 +18,18 @@ export default function App() {
 
   useEffect(() => warmUpBackend(), []);
 
+  // Plik upuszczony obok strefy (albo w trakcie analizy, gdy strefa jest ukryta) przeglądarka
+  // otworzyłaby zamiast aplikacji — tracąc wynik. Strefa obsługuje drop sama, tu go tylko blokujemy.
+  useEffect(() => {
+    const block = (event: DragEvent) => event.preventDefault();
+    window.addEventListener('dragover', block);
+    window.addEventListener('drop', block);
+    return () => {
+      window.removeEventListener('dragover', block);
+      window.removeEventListener('drop', block);
+    };
+  }, []);
+
   const openFromHistory = (entry: HistoryEntry) => show(entry.result, entry.id);
   const viewingFromHistory = state.status === 'success' && state.fromHistory;
 

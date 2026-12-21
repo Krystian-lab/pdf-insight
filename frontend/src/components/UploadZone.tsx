@@ -39,7 +39,11 @@ export function UploadZone({ onFile, onReject, compact = false }: Props) {
       className={`upload${dragging ? ' upload--active' : ''}${compact ? ' upload--compact' : ''}`}
       onDragOver={onDragOver}
       onDragEnter={onDragOver}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(event) => {
+        // dragleave przychodzi też przy wejściu kursora na element w środku strefy — bez tego
+        // podświetlenie migotałoby.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
       onDrop={onDrop}
       aria-label="Wgrywanie pliku PDF"
     >

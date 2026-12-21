@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, analyzePdf } from '../src/api/client';
@@ -23,6 +23,14 @@ async function upload(user: ReturnType<typeof userEvent.setup>, file: File = pdf
 describe('App — stany interfejsu', () => {
   beforeEach(() => {
     analyze.mockReset();
+  });
+
+  it('plik upuszczony poza strefą nie otwiera się w przeglądarce', () => {
+    render(<App />);
+    // fireEvent zwraca false, gdy aplikacja wywołała preventDefault()
+    expect(fireEvent.dragOver(document.body)).toBe(false);
+    expect(fireEvent.drop(document.body)).toBe(false);
+    expect(analyze).not.toHaveBeenCalled();
   });
 
   it('stan pusty: strefa uploadu, informacja o AI i opis wyniku', () => {
