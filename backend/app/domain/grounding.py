@@ -137,12 +137,17 @@ def _date_pattern(iso: str) -> re.Pattern[str]:
     y, m, d = (int(part) for part in iso.split("-"))
     day = rf"0?{d}"
     month = rf"0?{m}"
-    pl, en = _MONTHS_PL[m - 1], _MONTHS_EN[m - 1]
+    pl = _MONTHS_PL[m - 1]
+    # Pełna nazwa albo skrót: „March", „Mar", „Mar." („Sept" jako częsty wyjątek).
+    en = rf"(?:{_MONTHS_EN[m - 1]}|{_MONTHS_EN[m - 1][:3]}{'t?' if m == 9 else ''}\.?)"
     forms = [
         rf"{day}[./-]{month}[./-]{y}",  # 12.03.2026, 1.4.2026, 12/03/2026
+        # Format USA miesiąc/dzień/rok, tylko z ukośnikiem: „03.04.2026" z kropkami to w Polsce
+        # 3 kwietnia i nie może potwierdzić zamienionego przez model 4 marca.
+        rf"{month}/{day}/{y}",  # 03/04/2026 = 4 marca, 12/31/2026
         rf"{y}-{m:02d}-{d:02d}",  # 2026-03-12
         rf"{day}(?:st|nd|rd|th)?\s+(?:{pl}|{en})\s+{y}",  # 12 marca 2026, 12th March 2026
-        rf"{en}\s+{day}(?:st|nd|rd|th)?,?\s+{y}",  # March 12, 2026
+        rf"{en}\s+{day}(?:st|nd|rd|th)?,?\s+{y}",  # March 12, 2026, Mar 12 2026
     ]
     return re.compile(rf"(?<!\d)(?:{'|'.join(forms)})(?!\d)", re.IGNORECASE)
 

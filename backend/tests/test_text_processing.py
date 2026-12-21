@@ -101,6 +101,14 @@ def test_date_limit_keeps_model_order_before_sorting() -> None:
         ("2026-01-01", "budżet za 2026 r.", False),
         ("2026-04-01", "termin 11.04.2026", False),  # 1.04 nie może pasować do 11.04
         ("2026-03-12", "zawarta 12\nmarca  2026", True),
+        # Format USA miesiąc/dzień/rok — wcześniej po cichu usuwany z listy dat.
+        ("2026-03-04", "Invoice date: 03/04/2026 (MM/DD/YYYY)", True),
+        ("2026-12-31", "Due 12/31/2026", True),
+        ("2026-03-12", "signed on Mar 12, 2026", True),
+        ("2026-03-12", "signed on 12 Mar 2026", True),
+        # Kolejność miesiąc-pierwszy tylko z ukośnikiem: polska data z kropkami „03.04.2026"
+        # to 3 kwietnia i nie może potwierdzić zamienionego przez model 4 marca.
+        ("2026-03-04", "zawarta 03.04.2026 r.", False),
     ],
 )
 def test_date_in_text(iso: str, text: str, found: bool) -> None:

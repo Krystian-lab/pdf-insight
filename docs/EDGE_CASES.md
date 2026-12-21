@@ -41,6 +41,7 @@ python ../scripts/edge_cases/run.py ../tmp/edge https://pdf-insight-api-74514176
 | Uszkodzony PDF dawał komunikat „brak tekstu” zamiast „plik nieczytelny” | MuPDF po cichu „naprawia” plik do pustego dokumentu | jeśli dokument był naprawiany i nie ma treści → `PDF_UNREADABLE` |
 | W nazwach firm pojawiał się niewidoczny znak U+00AD („Klimat\u00adPro”) | edytory zapisują łącznik jako miękki dywiz, a spacje jako twarde | normalizacja tekstu: miękki dywiz na końcu wiersza łączy wyraz, w środku → „-”, twarde spacje → spacja |
 | Raport „za 2026 r.” dostawał datę dokumentu 2026-01-01, „w sierpniu 2026” → 2026-08-01 | model uzupełniał brakujący dzień i miesiąc | reguła w prompcie: tylko daty z dniem, miesiącem i rokiem |
+| Angielska faktura z datą „03/04/2026 (MM/DD/YYYY)” miała datę dokumentu, ale pustą listę dat (znalezione w recenzji z wysyłką PDF) | kontrola dat w tekście (`grounding.py`) znała tylko kolejność dzień–miesiąc–rok i po cichu odrzucała datę | dodany zapis miesiąc/dzień/rok, tylko z ukośnikiem (polskie „03.04.2026” z kropkami nadal oznacza 3 kwietnia), oraz skróty miesięcy „Mar 12, 2026” |
 | Korekta `-500,00 zł` trafiała do wyniku jako zwykłe 500 PLN | schemat dopuszcza tylko kwoty ≥ 0, model gubił znak | reguła w prompcie: wartość bezwzględna, a w kontekście „pomniejsza …” |
 
 ## Znane ograniczenia
