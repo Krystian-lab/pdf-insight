@@ -5,7 +5,7 @@ import shutil
 import pytesseract
 from PIL import Image
 
-from app.services.ports import OcrError, OcrText
+from app.adapters.ocr import OcrError, OcrText
 
 
 class TesseractOcr:

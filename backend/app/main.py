@@ -1,7 +1,7 @@
 """Composition root: jedyne miejsce, które zna wszystkie warstwy i skleja adaptery z serwisem.
 
-api (HTTP) ──▶ services (przypadek użycia, strategie, potok) ──▶ domain (modele, reguły)
-                    │ porty (Protocol)
+api (HTTP) ──▶ services (analiza, wywołania LLM, post-processing) ──▶ domain (modele, reguły)
+                    │ interfejsy (Protocol)
                     ▼
 adapters (Gemini, Tesseract, PyMuPDF) — wstrzykiwane tutaj
 """
@@ -15,6 +15,7 @@ from google import genai
 from slowapi import Limiter
 
 from app.adapters.gemini import GeminiGenerator
+from app.adapters.ocr import OcrEngine
 from app.adapters.pdf_reader import PyMuPdfReader
 from app.adapters.resilience import ResilientGenerator, UnavailableGenerator
 from app.adapters.tesseract import TesseractOcr
@@ -23,7 +24,7 @@ from app.api.routes import build_router
 from app.api.security import DailyBudget, client_ip, request_guard
 from app.config import Settings, get_settings
 from app.services.analysis import AnalysisService
-from app.services.ports import JsonGenerator, OcrEngine
+from app.services.ports import JsonGenerator
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("pdf_insight")

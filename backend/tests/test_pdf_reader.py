@@ -2,12 +2,12 @@ import pymupdf
 import pytest
 
 from app.adapters import pdf_reader
+from app.adapters.ocr import OcrError, OcrText
 from app.adapters.pdf_reader import PyMuPdfReader, clean_text
 from app.adapters.tesseract import TesseractOcr
 from app.config import Settings
 from app.domain.document import ExtractedPdf, has_pdf_signature
 from app.domain.errors import AppError
-from app.services.ports import OcrError, OcrText
 from tests.conftest import make_pdf
 
 

@@ -1,7 +1,7 @@
 """Adapter PdfReader: tekst z warstwy tekstowej PyMuPDF, a dla stron bez niej — OCR.
 
-Silnik OCR przychodzi z zewnątrz (port OcrEngine) — ten moduł decyduje tylko, KTÓRE strony
-rozpoznać, w jakim budżecie czasu i jakie ostrzeżenia z tego wynikają.
+Silnik OCR przychodzi z zewnątrz (OcrEngine z ocr.py) — ten moduł decyduje tylko,
+KTÓRE strony rozpoznać, w jakim budżecie czasu i jakie ostrzeżenia z tego wynikają.
 """
 
 import io
@@ -15,10 +15,10 @@ from concurrent.futures import ThreadPoolExecutor, wait
 import pymupdf
 from PIL import Image
 
+from app.adapters.ocr import OcrEngine, OcrError
 from app.config import Settings
 from app.domain.document import ExtractedPdf, PageText
 from app.domain.errors import AppError
-from app.services.ports import OcrEngine, OcrError
 
 log = logging.getLogger(__name__)
 
