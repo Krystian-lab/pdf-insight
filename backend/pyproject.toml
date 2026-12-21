@@ -46,6 +46,8 @@ ignore = [
 [tool.mypy]
 python_version = "3.14"
 strict = true
+# Wymóg briefu „brak any": mypy odrzuca każde jawne Any w kodzie i testach.
+disallow_any_explicit = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
@@ -54,7 +56,7 @@ ignore_missing_imports = true
 
 # PyMuPDF ma tylko częściowe adnotacje typów.
 [[tool.mypy.overrides]]
-module = ["app.pdf_reader", "tests.*"]
+module = ["app.adapters.pdf_reader", "tests.*"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]

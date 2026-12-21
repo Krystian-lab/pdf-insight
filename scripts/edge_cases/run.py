@@ -13,13 +13,14 @@ import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Any
 
 ORIGIN = "https://krystian-lab.github.io"
 
 # plik -> (oczekiwany kod HTTP, oczekiwany kod błędu | None, kwoty, które muszą wystąpić,
 #          kwoty, które NIE mogą wystąpić, dodatkowe sprawdzenia)
-Check = tuple[int, str | None, list[tuple[float, str]], list[float], dict[str, Any]]
+type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
+JsonObject = dict[str, JsonValue]
+Check = tuple[int, str | None, list[tuple[float, str]], list[float], JsonObject]
 CASES: dict[str, Check] = {
     "01_skan_faktura.pdf": (
         200, None, [(4920, "PLN"), (4000, "PLN"), (920, "PLN")], [],
@@ -54,7 +55,7 @@ CASES: dict[str, Check] = {
 }
 
 
-def post(path: Path, api: str) -> tuple[int, dict[str, Any], float]:
+def post(path: Path, api: str) -> tuple[int, JsonObject, float]:
     boundary = uuid.uuid4().hex
     body = (
         f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\n'
@@ -78,7 +79,7 @@ def post(path: Path, api: str) -> tuple[int, dict[str, Any], float]:
         return err.code, payload, time.monotonic() - start
 
 
-def verify(name: str, status: int, data: dict[str, Any]) -> list[str]:
+def verify(name: str, status: int, data: JsonObject) -> list[str]:
     exp_status, exp_code, must, must_not, extra = CASES[name]
     problems = []
     if status != exp_status:
