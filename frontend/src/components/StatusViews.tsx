@@ -57,16 +57,26 @@ export function ProcessingState({ fileName, stage, uploadProgress, onCancel }: P
     return () => window.clearInterval(timer);
   }, []);
 
+  // Przycisk wyboru pliku znika z DOM razem z fokusem; bez tego fokus trafiałby na <body>
+  // (WCAG 2.4.3). Nagłówek, a nie „Anuluj”, żeby Enter nie przerwał analizy przez przypadek.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus(), []);
+
   const percent = Math.round(uploadProgress * 100);
   return (
-    <section className="card processing" aria-busy="true" aria-labelledby="processing-title">
+    <section className="card processing" aria-labelledby="processing-title">
       <div className="spinner" aria-hidden="true" />
-      <h2 id="processing-title" className="card__title" aria-live="polite">
+      <h2 id="processing-title" ref={headingRef} tabIndex={-1} className="card__title">
         {stage === 'upload' ? messages.stageUpload : messages.stageAnalysis}
       </h2>
       <p className="processing__file">{fileName}</p>
       {stage === 'upload' ? (
-        <progress className="progress" max={100} value={percent} aria-label="Postęp wysyłania">
+        <progress
+          className="progress"
+          max={100}
+          value={percent}
+          aria-label={messages.uploadProgress}
+        >
           {percent}%
         </progress>
       ) : (

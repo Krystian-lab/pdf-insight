@@ -33,7 +33,7 @@ export function JsonPreview({ result }: { result: AnalysisResult }) {
         </span>
       </div>
       {/* Tekst renderowany jako zwykły węzeł tekstowy — bez interpretacji HTML. */}
-      <div className="json__code" role="region" aria-label="Podgląd JSON" tabIndex={0}>
+      <div className="json__code" role="region" aria-label={messages.jsonRegion} tabIndex={0}>
         <pre>
           <code>{json}</code>
         </pre>

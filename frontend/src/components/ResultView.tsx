@@ -31,13 +31,24 @@ export function ResultView({ result, fromHistory }: Props) {
   useEffect(() => headingRef.current?.focus(), [result]);
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const next: Tab = tab === 'results' ? 'json' : 'results';
+    const other: Tab = tab === 'results' ? 'json' : 'results';
+    const targets: Partial<Record<string, Tab>> = {
+      ArrowLeft: other,
+      ArrowRight: other,
+      Home: 'results',
+      End: 'json',
+    };
+    const next = targets[event.key];
+    if (!next) return;
+    event.preventDefault();
     setTab(next);
     tabRefs[next].current?.focus();
   };
 
   const { document: doc, meta } = result;
+  // Treść od modelu jest w języku dokumentu, interfejs po polsku (WCAG 3.1.2 „język części”):
+  // czytnik ekranu przełącza wymowę, np. dla umowy po angielsku.
+  const lang = doc.language;
   return (
     <section className="result" aria-labelledby={`${baseId}-heading`}>
       <header className="result__header">
@@ -46,7 +57,13 @@ export function ResultView({ result, fromHistory }: Props) {
             {DOCUMENT_TYPE_LABELS[doc.type]}
             {fromHistory && <span className="badge">{messages.fromHistory}</span>}
           </p>
-          <h2 id={`${baseId}-heading`} ref={headingRef} tabIndex={-1} className="result__title">
+          <h2
+            id={`${baseId}-heading`}
+            ref={headingRef}
+            tabIndex={-1}
+            className="result__title"
+            lang={lang}
+          >
             {doc.title ?? doc.fileName}
           </h2>
         </div>
@@ -65,7 +82,7 @@ export function ResultView({ result, fromHistory }: Props) {
         </button>
       </header>
 
-      <div className="tabs" role="tablist" aria-label="Widok wyniku">
+      <div className="tabs" role="tablist" aria-label={messages.tabsLabel}>
         {(['results', 'json'] as const).map((t) => (
           <button
             key={t}
@@ -74,7 +91,9 @@ export function ResultView({ result, fromHistory }: Props) {
             role="tab"
             id={`${baseId}-tab-${t}`}
             aria-selected={tab === t}
-            aria-controls={`${baseId}-panel-${t}`}
+            // Renderujemy tylko aktywny panel — nieaktywna zakładka nie wskazuje elementu,
+            // którego nie ma w DOM.
+            aria-controls={tab === t ? `${baseId}-panel-${t}` : undefined}
             tabIndex={tab === t ? 0 : -1}
             className="tabs__tab"
             onClick={() => setTab(t)}
@@ -90,13 +109,16 @@ export function ResultView({ result, fromHistory }: Props) {
         id={`${baseId}-panel-${tab}`}
         aria-labelledby={`${baseId}-tab-${tab}`}
         className="result__panel"
+        // Panel wyników nie ma własnych kontrolek, więc bez tabIndex Tab przeskakiwał z zakładek
+        // od razu do historii (wzorzec zakładek WAI-ARIA APG).
+        tabIndex={0}
       >
         {tab === 'json' ? (
           <JsonPreview result={result} />
         ) : (
           <div className="grid">
             {meta && meta.warnings.length > 0 && (
-              <Card title="Uwagi" className="card--warning grid__wide">
+              <Card title={messages.cardWarnings} className="card--warning grid__wide">
                 <ul className="list">
                   {meta.warnings.map((w, i) => (
                     <li key={`${i}-${w}`}>{w}</li>
@@ -105,52 +127,69 @@ export function ResultView({ result, fromHistory }: Props) {
               </Card>
             )}
 
-            <Card title="Podsumowanie" className="grid__wide">
-              <p className="summary">{result.summary}</p>
+            <Card title={messages.cardSummary} className="grid__wide">
+              <p className="summary" lang={lang}>
+                {result.summary}
+              </p>
             </Card>
 
-            <Card title="Dokument">
+            <Card title={messages.cardDocument}>
               <dl className="facts">
-                <Fact label="Plik" value={doc.fileName} />
-                <Fact label="Typ" value={DOCUMENT_TYPE_LABELS[doc.type]} />
-                <Fact label="Data" value={doc.date ? formatDate(doc.date) : '—'} />
-                <Fact label="Język" value={`${languageName(doc.language)} (${doc.language})`} />
-                <Fact label="Strony" value={String(doc.pages)} />
+                <Fact label={messages.factFile} value={doc.fileName} />
+                <Fact label={messages.factType} value={DOCUMENT_TYPE_LABELS[doc.type]} />
+                <Fact label={messages.factDate} value={doc.date ? formatDate(doc.date) : '—'} />
+                <Fact
+                  label={messages.factLanguage}
+                  value={`${languageName(doc.language)} (${doc.language})`}
+                />
+                <Fact label={messages.factPages} value={String(doc.pages)} />
                 {meta && meta.ocrPages.length > 0 && (
-                  <Fact label="OCR" value={`str. ${meta.ocrPages.join(', ')}`} />
+                  <Fact
+                    label={messages.factOcr}
+                    value={`${messages.factOcrPages} ${meta.ocrPages.join(', ')}`}
+                  />
                 )}
-                {meta && <Fact label="Czas analizy" value={formatSeconds(meta.processingMs)} />}
+                {meta && (
+                  <Fact label={messages.factTime} value={formatSeconds(meta.processingMs)} />
+                )}
               </dl>
             </Card>
 
-            <Card title="Kluczowe punkty">
-              <ol className="list list--numbered">
+            <Card title={messages.cardKeyPoints}>
+              <ol className="list list--numbered" lang={lang}>
                 {result.keyPoints.map((p, i) => (
                   <li key={`${i}-${p}`}>{p}</li>
                 ))}
               </ol>
             </Card>
 
-            <Card title="Organizacje">
+            <Card title={messages.cardOrganizations}>
               <ItemList items={result.entities.organizations} />
             </Card>
 
-            <Card title="Osoby">
+            <Card title={messages.cardPeople}>
               <ItemList items={result.entities.people} />
             </Card>
 
-            <Card title="Kwoty" className="grid__wide">
+            <Card title={messages.cardAmounts} className="grid__wide">
               {result.amounts.length === 0 ? (
-                <p className="muted">Brak kwot w dokumencie.</p>
+                <p className="muted">{messages.noAmounts}</p>
               ) : (
-                <div className="table-wrap">
+                // Na wąskim ekranie tabela przewija się w poziomie; region z fokusem pozwala
+                // przewinąć ją strzałkami (WCAG 2.1.1).
+                <div
+                  className="table-wrap"
+                  role="region"
+                  aria-label={messages.amountsCaption}
+                  tabIndex={0}
+                >
                   <table className="table">
-                    <caption className="visually-hidden">Kwoty znalezione w dokumencie</caption>
+                    <caption className="visually-hidden">{messages.amountsCaption}</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Kwota</th>
-                        <th scope="col">Waluta</th>
-                        <th scope="col">Kontekst</th>
+                        <th scope="col">{messages.colAmount}</th>
+                        <th scope="col">{messages.colCurrency}</th>
+                        <th scope="col">{messages.colContext}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -158,7 +197,7 @@ export function ResultView({ result, fromHistory }: Props) {
                         <tr key={`${i}-${a.value}-${a.context}`}>
                           <td className="num">{formatAmount(a.value, a.currency)}</td>
                           <td>{a.currency}</td>
-                          <td>{a.context}</td>
+                          <td lang={lang}>{a.context}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -167,17 +206,22 @@ export function ResultView({ result, fromHistory }: Props) {
               )}
             </Card>
 
-            <Card title="Daty" className="grid__wide">
+            <Card title={messages.cardDates} className="grid__wide">
               {result.dates.length === 0 ? (
-                <p className="muted">Brak dat w dokumencie.</p>
+                <p className="muted">{messages.noDates}</p>
               ) : (
-                <div className="table-wrap">
+                <div
+                  className="table-wrap"
+                  role="region"
+                  aria-label={messages.datesCaption}
+                  tabIndex={0}
+                >
                   <table className="table">
-                    <caption className="visually-hidden">Daty znalezione w dokumencie</caption>
+                    <caption className="visually-hidden">{messages.datesCaption}</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Data</th>
-                        <th scope="col">Kontekst</th>
+                        <th scope="col">{messages.colDate}</th>
+                        <th scope="col">{messages.colContext}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -186,7 +230,7 @@ export function ResultView({ result, fromHistory }: Props) {
                           <td className="nowrap">
                             <time dateTime={d.date}>{formatDate(d.date)}</time>
                           </td>
-                          <td>{d.context}</td>
+                          <td lang={lang}>{d.context}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -195,11 +239,11 @@ export function ResultView({ result, fromHistory }: Props) {
               )}
             </Card>
 
-            <Card title="Słowa kluczowe" className="grid__wide">
+            <Card title={messages.cardKeywords} className="grid__wide">
               {result.keywords.length === 0 ? (
-                <p className="muted">Brak.</p>
+                <p className="muted">{messages.none}</p>
               ) : (
-                <ul className="chips">
+                <ul className="chips" lang={lang}>
                   {result.keywords.map((k, i) => (
                     <li key={`${i}-${k}`} className="chip">
                       {k}
@@ -242,7 +286,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 function ItemList({ items }: { items: string[] }) {
-  if (items.length === 0) return <p className="muted">Brak.</p>;
+  if (items.length === 0) return <p className="muted">{messages.none}</p>;
   return (
     <ul className="list">
       {items.map((item, i) => (

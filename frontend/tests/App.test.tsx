@@ -47,7 +47,7 @@ describe('App — stany interfejsu', () => {
     render(<App />);
     await upload(user);
 
-    expect(await screen.findByText('Wysyłanie pliku…')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Wysyłanie pliku…' })).toBeInTheDocument();
     finish(validResult() as AnalysisResult);
 
     expect(await screen.findByRole('heading', { name: 'Umowa serwisowa' })).toBeInTheDocument();
@@ -99,5 +99,16 @@ describe('App — stany interfejsu', () => {
     await upload(user, new File(['abc'], 'obraz.png', { type: 'image/png' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('To nie jest plik PDF');
     expect(analyze).not.toHaveBeenCalled();
+  });
+
+  // WCAG 2.4.3: przycisk wyboru pliku znika z DOM, więc fokus musi trafić gdzieś sensownie.
+  it('fokus: na start analizy nagłówek etapu, po anulowaniu przycisk wyboru pliku', async () => {
+    analyze.mockImplementation(() => new Promise<AnalysisResult>(() => undefined));
+    const user = userEvent.setup();
+    render(<App />);
+    await upload(user);
+    expect(await screen.findByRole('heading', { name: 'Wysyłanie pliku…' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Anuluj' }));
+    expect(screen.getByRole('button', { name: 'Wybierz plik z dysku' })).toHaveFocus();
   });
 });

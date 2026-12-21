@@ -1,4 +1,4 @@
-// Historia analiz (F-09) — wzorzec Repository. Zapisujemy tylko wynik JSON, nigdy pliku PDF.
+// Historia analiz (F-09). Zapisujemy tylko wynik JSON, nigdy pliku PDF.
 // Komponenty znają interfejs HistoryRepository, a nie localStorage: magazyn jest wstrzykiwany
 // (w testach — pamięć), a walidacja Zod chroni przed uszkodzonymi lub starymi wpisami.
 import { analysisResultSchema, type AnalysisResult } from './schema';

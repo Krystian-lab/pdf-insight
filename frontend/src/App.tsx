@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { warmUpBackend } from './api/client';
 import { HistoryPanel } from './components/HistoryPanel';
 import { ResultView } from './components/ResultView';
@@ -43,12 +43,30 @@ export default function App() {
     if (viewingFromHistory) reset();
   };
 
+  // Po anulowaniu widok ładowania znika razem z fokusem; oddajemy go przyciskowi wyboru pliku.
+  // Sukces i błąd same przenoszą fokus (nagłówek wyniku, komunikat błędu).
+  const uploadButton = useRef<HTMLButtonElement>(null);
+  const previousStatus = useRef(state.status);
+  useEffect(() => {
+    const wasProcessing = previousStatus.current === 'processing';
+    previousStatus.current = state.status;
+    if (wasProcessing && state.status === 'empty') uploadButton.current?.focus();
+  }, [state.status]);
+
   const busy = state.status === 'processing';
+  // Stały region statusu (WCAG 4.1.3): czytnik ekranu ogłasza etap analizy. Musi istnieć w DOM
+  // przed zmianą treści, dlatego nie jest częścią widoku ładowania, który dopiero się pojawia.
+  const statusText =
+    state.status === 'processing'
+      ? state.stage === 'upload'
+        ? messages.stageUpload
+        : messages.stageAnalysis
+      : '';
 
   return (
     <div className="app">
       <a className="skip-link" href="#main">
-        Przejdź do treści
+        {messages.skipLink}
       </a>
       <header className="topbar">
         <div className="topbar__inner">
@@ -63,6 +81,9 @@ export default function App() {
       </header>
 
       <main id="main" className="layout">
+        <p className="visually-hidden" role="status">
+          {statusText}
+        </p>
         <div className="layout__main">
           {state.status === 'empty' && <AiNotice />}
           {!busy && (
@@ -70,6 +91,7 @@ export default function App() {
               onFile={(file) => void start(file)}
               onReject={setRejection}
               compact={state.status !== 'empty'}
+              buttonRef={uploadButton}
             />
           )}
           {rejection && (
@@ -112,10 +134,7 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <p>
-          PDF Insight · analiza: Google Gemini · OCR: Tesseract · wyniki AI mogą zawierać błędy —
-          sprawdzaj je w dokumencie źródłowym.
-        </p>
+        <p>{messages.footer}</p>
       </footer>
     </div>
   );

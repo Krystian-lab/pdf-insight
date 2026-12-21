@@ -5,6 +5,8 @@
   --surface: #ffffff;
   --surface-2: #f0f2f5;
   --border: #d9dde3;
+  /* Obramowanie kontrolek: ≥ 3:1 do tła (WCAG 1.4.11), w odróżnieniu od dekoracyjnego --border. */
+  --control-border: #7b8494;
   --text: #15181d;
   --muted: #4f5866;
   --primary: #1d4ed8;
@@ -39,6 +41,7 @@
     --surface: #171a21;
     --surface-2: #1f232c;
     --border: #2e3440;
+    --control-border: #737c8d;
     --text: #e8eaee;
     --muted: #a4adbb;
     --primary: #7aa2ff;
@@ -198,7 +201,7 @@ p {
   min-height: 44px;
   padding: 10px 18px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--text);
   font: inherit;

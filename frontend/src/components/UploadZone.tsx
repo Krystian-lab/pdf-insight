@@ -1,13 +1,15 @@
-import { useId, useRef, useState, type DragEvent } from 'react';
+import { useId, useRef, useState, type DragEvent, type Ref } from 'react';
 import { messages } from '../lib/messages';
 
 interface Props {
   onFile: (file: File) => void;
   onReject: (message: string) => void;
   compact?: boolean;
+  /** Pozwala App oddać fokus przyciskowi po anulowaniu analizy. */
+  buttonRef?: Ref<HTMLButtonElement>;
 }
 
-export function UploadZone({ onFile, onReject, compact = false }: Props) {
+export function UploadZone({ onFile, onReject, compact = false, buttonRef }: Props) {
   const inputId = useId();
   const hintId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -45,7 +47,7 @@ export function UploadZone({ onFile, onReject, compact = false }: Props) {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={onDrop}
-      aria-label="Wgrywanie pliku PDF"
+      aria-label={messages.uploadRegion}
     >
       <svg className="upload__icon" viewBox="0 0 24 24" aria-hidden="true">
         <path
@@ -61,6 +63,7 @@ export function UploadZone({ onFile, onReject, compact = false }: Props) {
       <p className="upload__or">{messages.dropOr}</p>
       {/* Prawdziwy przycisk — działa z klawiatury (Tab, Enter, Spacja) i czytnikami ekranu. */}
       <button
+        ref={buttonRef}
         type="button"
         className="btn btn--primary"
         onClick={() => inputRef.current?.click()}
