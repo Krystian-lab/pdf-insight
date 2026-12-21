@@ -1,6 +1,6 @@
 # PDF Insight — architektura
 
-Bazuje na [REQUIREMENTS.md](REQUIREMENTS.md). Opisuje stan zgodny z kodem; odstępstwa od pierwotnego planu są zaznaczone w tekście.
+Bazuje na [REQUIREMENTS.md](REQUIREMENTS.md). Wzorce projektowe i zależności między warstwami: [DESIGN.md](DESIGN.md). Opisuje stan zgodny z kodem; odstępstwa od pierwotnego planu są zaznaczone w tekście.
 
 ---
 
