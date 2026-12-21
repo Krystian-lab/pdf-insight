@@ -110,7 +110,7 @@ Wdrożenie (GCP + GitHub): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 - **Darmowy plan Gemini** ma niskie limity (rzędu kilkuset zapytań dziennie) i może używać przesłanych danych — aplikacja nie nadaje się do dokumentów poufnych.
 - **Cold start** Cloud Run (`min-instances=0`): pierwsze żądanie po dłuższej przerwie może trwać kilka sekund dłużej; łagodzi to rozgrzewanie przy wejściu na stronę.
-- **OCR** ograniczony do 10 stron i 15 s; jakość zależy od skanu. Tekst z OCR może zawierać błędy (UI pokazuje ostrzeżenie).
+- **OCR** ograniczony do 10 stron i 12 s (resztę z 28 s budżetu żądania dostaje model); jakość zależy od skanu. Tekst z OCR może zawierać błędy (UI pokazuje ostrzeżenie).
 - Limity żądań są liczone w pamięci instancji (bez Redisa) — przy kilku instancjach są przybliżone.
 - Licznik zdań jest heurystyczny; nietypowe skróty mogą zaniżyć lub zawyżyć liczbę zdań. Backend wtedy ponawia zapytanie, a frontend celowo odrzuca wynik spoza 3–5 zdań (brief: „walidowany przed wyświetleniem”); oba liczniki mają wspólne przypadki testowe.
 - Treść podsumowania generuje model — mimo zabezpieczeń może zawierać błędy; kwoty niepotwierdzone w tekście są oznaczane ostrzeżeniem.

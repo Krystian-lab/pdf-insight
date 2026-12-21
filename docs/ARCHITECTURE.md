@@ -112,7 +112,7 @@ flowchart TD
     B -- nie --> E1[413 / 415]
     B -- tak --> C[PyMuPDF: tekst per strona]
     C --> D{strona ma &lt; 30 znaków?}
-    D -- tak --> R[render 300 DPI → Tesseract pol+eng<br/>maks. 10 stron, budżet 15 s]
+    D -- tak --> R[render 300 DPI → Tesseract pol+eng<br/>maks. 10 stron, budżet 12 s]
     D -- nie --> T[tekst strony]
     R --> T
     T --> P{łączny tekst<br/>&gt; 60 000 znaków?}
@@ -131,12 +131,12 @@ flowchart TD
 **Szczegóły:**
 - **Ekstrakcja** — `page.get_text("text", sort=True)`; każda strona poprzedzona znacznikiem `[[STRONA n]]`, żeby model mógł się do niej odnieść, a kod — mapować OCR.
 - **OCR (F-10)** — **Tesseract na backendzie** (`pytesseract`, języki `pol+eng`). Strona bez warstwy tekstowej → render PyMuPDF 300 DPI w skali szarości → Tesseract → tekst wpada do tego samego strumienia, oznaczony `[[STRONA 11 — OCR]]`. Zalety: do LLM idzie zawsze sam tekst (jedna ścieżka promptu i obrony przed injection), a kontrola ugruntowania kwot działa także na stronach ze skanu.
-  - Czas: ~2–4 s/stronę na 1 vCPU → OCR na **2 procesach równolegle** (Cloud Run 2 vCPU), limit **10 stron i 15 s budżetu**; strony ponad limit → `meta.skippedPages` + ostrzeżenie.
+  - Czas: ~2–4 s/stronę na 1 vCPU → OCR na **2 procesach równolegle** (Cloud Run 2 vCPU), limit **10 stron i 12 s budżetu**; strony ponad limit → `meta.skippedPages` + ostrzeżenie.
   - Strony z OCR o średniej pewności Tesseracta < 60% → ostrzeżenie „niska jakość skanu".
   - Obraz Dockera: `apt install tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng` (+~40 MB, cold start nieco dłuższy — łagodzi go rozgrzewanie z §5).
 - **`fileName` i `pages`** nadpisuje kod (z uploadu i PyMuPDF) — model ich nie ustala.
 - **Map-reduce (F-08)** — w MAP model wyciąga tylko listy (entities, amounts, dates, keywords) + 2–3 zdania streszczenia fragmentu. Listy scalane są **deterministycznie w kodzie** (deduplikacja), a REDUCE (LLM) dostaje tylko streszczenia fragmentów → mniej tokenów, mniej halucynacji. Fragmenty cięte na granicach stron.
-- **Budżet czasu** — timeout pojedynczego wywołania 25 s, całości 50 s; `thinking_level=minimal`. Zmierzone na pliku testowym: Flash-Lite 5–8 s, Flash ~23 s → model główny to Flash-Lite.
+- **Budżet czasu** — jeden termin 28 s na całe żądanie (odczyt, OCR do 12 s i wszystkie wywołania modelu, po 20 s każde); po nim `AI_TIMEOUT`, więc wynik albo błąd jest zawsze przed 30 s; `thinking_level=minimal`. Zmierzone na pliku testowym: Flash-Lite 5–8 s, Flash ~23 s → model główny to Flash-Lite.
 
 ### Walidacja (F-04) — dwie warstwy
 
@@ -229,7 +229,7 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 
 **`frontend.yml`** (push na `main`, ścieżki `frontend/**`): `npm ci` → `lint` (eslint + prettier --check + `tsc --noEmit`) → `test` (vitest) → `build` (`VITE_API_URL` z GitHub Actions Variables) → `deploy` (`actions/deploy-pages`).
 
-**`backend.yml`** (ścieżki `backend/**`): `ruff check` → `ruff format --check` → `mypy` → `pytest` (Gemini zamockowany; Tesseract instalowany w runnerze przez `apt`) → `gitleaks` → **deploy** (tylko `main`): `google-github-actions/auth` przez **Workload Identity Federation** → `docker build` → push do Artifact Registry → `gcloud run deploy`. W zmiennych repozytorium (GitHub Variables) tylko identyfikatory (`WIF_PROVIDER`, `WIF_SERVICE_ACCOUNT`, `GCP_PROJECT`) — żadnego klucza JSON ani sekretu. Konto serwisowe z minimalnymi rolami: `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser`. Pula WIF ograniczona warunkiem `assertion.repository == '<user>/<repo>'`.
+**`backend.yml`** (ścieżki `backend/**`): `ruff check` → `ruff format --check` → `mypy` → `pytest` (Gemini zamockowany; Tesseract instalowany w runnerze przez `apt`) → `gitleaks` → **deploy** (tylko `main`): `google-github-actions/auth` przez **Workload Identity Federation** → `docker build` → push do Artifact Registry → `gcloud run deploy`. W zmiennych repozytorium (GitHub Variables) tylko identyfikatory (`WIF_PROVIDER`, `WIF_SERVICE_ACCOUNT`, `GCP_PROJECT`) — żadnego klucza JSON ani sekretu. Konto serwisowe z zawężonymi rolami: `run.developer` (bez zmiany uprawnień usług), `artifactregistry.writer` na jednym rejestrze, `iam.serviceAccountUser` tylko na koncie runtime. Pula WIF ograniczona do repozytorium i gałęzi `main`.
 
 **Cloud Run**: region `europe-central2` (Warszawa), `min-instances=0`, `max-instances=2`, **2 vCPU / 1 GiB** (Tesseract), `concurrency=4`, timeout 60 s, secret `GEMINI_API_KEY` montowany jako env, `--allow-unauthenticated`, `--cpu-boost` (szybszy cold start).
 
@@ -269,7 +269,7 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 
 | # | Decyzja | Status |
 |---|---|---|
-| D1 | OCR | ✅ **Tesseract na backendzie** (`pol+eng`, 300 DPI, maks. 10 stron / 15 s). |
+| D1 | OCR | ✅ **Tesseract na backendzie** (`pol+eng`, 300 DPI, maks. 10 stron / 12 s). |
 | D2 | Deploy backendu | ✅ **GitHub Actions + Workload Identity Federation**. |
 | D3 | Nazwa repo / konto GitHub | ✅ `Krystian-lab/pdf-insight` — `base: '/pdf-insight/'`, CORS dla `https://krystian-lab.github.io`, warunek WIF na to repo. |
 | D4 | Wygląd | ✅ czysty CSS, jasny + ciemny motyw wg `prefers-color-scheme`. |

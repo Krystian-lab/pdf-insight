@@ -14,7 +14,7 @@ zaakceptowane · — nie dotyczy tej architektury.
 | [`scripts/security/ai_probe.py`](../scripts/security/ai_probe.py) | 6 PDF-ów z prompt injection: nadpisanie instrukcji, wyciąganie promptu systemowego, ukryty biały tekst 1 pt, payload XSS, sfałszowany JSON, „pobierz adres metadanych GCP”. Prawdziwe wywołania Gemini. |
 | Przeglądarka | Wynik z payloadami XSS (`<img onerror>`, `<svg onload>`, `javascript:`) wstrzyknięty do historii w `localStorage` i wyświetlony we wszystkich widokach. Próba prototype pollution przez klucz `__proto__`. |
 | Testy jednostkowe | Bomba dekompresji, obraz 60 000×60 000 px, strona 200×200 cali, POST z obcego Origin (`backend/tests`). |
-| `pip-audit`, `npm audit`, gitleaks (CI) | Znane podatności w zależnościach i sekrety w historii Git. |
+| `pip-audit`, `npm audit`, gitleaks | Znane podatności w zależnościach i sekrety w historii Git. Workflow `security.yml`: przy każdym pushu i PR (bez filtra ścieżek) oraz co tydzień. gitleaks dodatkowo blokuje deploy backendu. |
 | Przegląd kodu | `grep` po niebezpiecznych wywołaniach (`subprocess`, `eval`, `pickle`, `open`, `dangerouslySetInnerHTML`, …) i analiza przepływu danych. |
 
 Wynik: sondy HTTP na produkcji przed poprawkami 28/29 (jedyny błąd: cross-site POST, poprawka 4), po wdrożeniu poprawek 27/27 (lokalnie i na produkcji, bez testu limitu); prompt injection 6/6,
@@ -46,7 +46,7 @@ XSS 0 wykonanych skryptów, `pip-audit` i `npm audit` — 0 podatności.
 | Async Blocking | ✅ | Parsowanie i OCR działają w `asyncio.to_thread`, a Gemini przez klienta asynchronicznego. |
 | Race Conditions | ✅ | Jedyny współdzielony stan (dzienny licznik) jest chroniony `threading.Lock`. Żądania nie dzielą danych. |
 | Unhandled Exceptions | ✅ | Globalne handlery dla `AppError`, `RateLimitExceeded` i `RequestValidationError`; `except Exception` w endpoincie. |
-| Resource Exhaustion | ✅ | Timeouty: 25 s na wywołanie LLM, 50 s łącznie, OCR z timeoutem na stronę, Cloud Run 60 s. Cloud Run: `concurrency=4`, `max-instances=2`. |
+| Resource Exhaustion | ✅ | Jeden termin 28 s na całe żądanie (odczyt, OCR, wszystkie wywołania LLM), 20 s na wywołanie, OCR do 12 s, Cloud Run 60 s. Cloud Run: `concurrency=4`, `max-instances=2`. |
 | Insecure Temporary Files | ✅ | PDF jest przetwarzany w pamięci. `pytesseract` tworzy losowo nazwane pliki obrazu w `/tmp` i kasuje je po odczycie; kontener ma jednego, nieuprzywilejowanego użytkownika. |
 
 ## 2. Frontend React
@@ -75,14 +75,14 @@ XSS 0 wykonanych skryptów, `pip-audit` i `npm audit` — 0 podatności.
 | Structured Output Manipulation | ✅ | `response_json_schema` po stronie Gemini, a potem pełna walidacja Pydantic: typy, ISO 4217/639-1, daty kalendarzowe, 3–5 zdań, skończone liczby. Niepoprawny wynik → `AI_INVALID_RESPONSE`, nigdy surowy tekst. Sfałszowany JSON w dokumencie nie przeszedł do wyniku. |
 | Unsafe Output | ✅ | Backend nie wykonuje niczego na podstawie wyniku, a frontend wyświetla go jako tekst i przepuszcza przez Zod. |
 | Model Hallucination | ✅ / ⚠️ | Każda kwota jest szukana w tekście źródłowym; brak dopasowania daje ostrzeżenie w `warnings`. Reguły promptu zabraniają wymyślania dat. Ograniczenie: kwota z niewidocznego tekstu **jest** w PDF-ie, więc tego sprawdzenia nie wywoła (model ją pominął, ale gwarancji nie ma). Patrz `docs/EDGE_CASES.md`. |
-| API Key Leakage | ✅ | Klucz w Secret Manager, dostępny tylko dla konta runtime (`secretAccessor`). Nie trafia do frontendu, logów ani repozytorium (gitleaks w każdym CI, `.env` w `.gitignore`). |
+| API Key Leakage | ✅ | Klucz w Secret Manager, dostępny tylko dla konta runtime (`secretAccessor`). Nie trafia do frontendu, logów ani repozytorium (gitleaks przy każdym pushu, `.env` w `.gitignore`). |
 | Excessive API Usage / Cost Explosion | ✅ | 5/min i 30/dzień na IP, 200/dzień globalnie na instancję, `max-instances=2`. Od teraz także blokada POST z obcych stron (poprawka 4). Darmowy plan Gemini nie generuje kosztów. |
 | Sensitive Data Leakage do dostawcy | ⚠️ | Z założenia treść trafia do Gemini. Ostrzeżenie widoczne obok pola uploadu; README odradza dokumenty poufne. Logi zawierają tylko metadane (rozmiar, strony, czas). |
 | Cross-Request Context Leakage | ✅ | Każde wywołanie modelu jest bezstanowe (brak historii czatu i cache). |
 | Model Unavailability | ✅ | Retry modelu głównego przy 500/503, potem model zapasowy, potem czytelny błąd `AI_UNAVAILABLE` z `retryable`. |
 | Model Behavior Changes | ⚠️ | Model przypięty po nazwie (`gemini-3.5-flash-lite`), nie aliasem „latest”. Zmianę zachowania wykryje walidacja schematu i `scripts/edge_cases/run.py` (14 przypadków). |
 | Token Exhaustion | ✅ | Tekst przycinany do 200 tys. znaków, map-reduce w porcjach po 40 tys., maks. 4 równolegle. |
-| Unbounded Retries | ✅ | Stały plan prób (model główny, jedno ponowienie po 1,5 s, model zapasowy) i twardy limit 50 s na całe żądanie. Frontend nie ponawia automatycznie. |
+| Unbounded Retries | ✅ | Stały plan prób (model główny, jedno ponowienie po 1,5 s, model zapasowy) i wspólny termin 28 s na całe żądanie, zgodny z wymogiem < 30 s. Frontend nie ponawia automatycznie. |
 | Tool Injection | — | Model nie ma żadnych narzędzi ani function calling. |
 
 ## 4. API i komunikacja
@@ -117,7 +117,7 @@ XSS 0 wykonanych skryptów, `pip-audit` i `npm audit` — 0 podatności.
 | Nieaktualne biblioteki | ✅ | Podbite 2026-12-20 do najnowszych (Python 3.14). `pip-audit` i `npm audit`: 0. |
 | Dependency Confusion / Typosquatting / Slopsquatting | ✅ | Tylko publiczne PyPI/npm, brak prywatnych nazw pakietów. Każda zależność to znany, popularny projekt (sprawdzone nazwy). Lockfile z hashami (`uv.lock`, `package-lock.json`). |
 | Dockerfile / root | ✅ | `python:3.14-slim`, `--no-install-recommends`, użytkownik `appuser` (UID 10001), `--no-server-header`, bez sekretów w obrazie. |
-| Uprawnienia procesów | ✅ | Konto runtime ma tylko `secretAccessor` na jednym sekrecie. Deployer ma minimalne role, a jego WIF jest ograniczony do tego repozytorium, bez kluczy JSON. |
+| Uprawnienia procesów | ✅ | Konto runtime ma tylko `secretAccessor` na jednym sekrecie. Deployer ma `run.developer` (nie może zmieniać uprawnień usług), `artifactregistry.writer` na jednym rejestrze i `serviceAccountUser` tylko na koncie runtime. WIF jest ograniczony do repozytorium i gałęzi `main`, bez kluczy JSON. |
 | Porty administracyjne / TLS / reverse proxy | ✅ | Cloud Run wystawia tylko HTTPS 443. GitHub Pages przekierowuje HTTP→HTTPS i ma HSTS. |
 | Monitoring | ⚠️ | Logi Cloud Run (metadane, bez treści) i metryki domyślne; brak alertów. Do rozważenia: alert budżetowy w GCP. |
 | Backup konfiguracji | ✅ | Cała infrastruktura opisana w `docs/DEPLOYMENT.md` i workflowach (odtwarzalna). Sekret wersjonowany w Secret Manager. |
