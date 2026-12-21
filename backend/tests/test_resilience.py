@@ -83,3 +83,23 @@ async def test_all_attempts_fail() -> None:
     error, models = await _run([503, 503, 503])
     assert isinstance(error, AppError)
     assert models == ["lite", "lite", "flash"]
+
+
+async def test_timeout_does_not_fall_back_to_the_slower_model() -> None:
+    log: list[str] = []
+
+    class _Slow:
+        name = "lite"
+
+        async def generate(self, *, system: str, prompt: str, schema: JsonSchema) -> GeneratedText:
+            log.append("lite")
+            raise AppError("AI_TIMEOUT")
+
+    gen = ResilientGenerator(_Slow(), _Model("flash", ["{}"], log), retry_delay_s=0)
+    try:
+        await gen.generate(system="s", prompt="p", schema={})
+    except AppError as exc:
+        assert exc.code == "AI_TIMEOUT"
+    else:
+        raise AssertionError("powinien rzucić AI_TIMEOUT")
+    assert log == ["lite"]  # bez ponowienia i bez modelu zapasowego

@@ -18,6 +18,10 @@ class ResilientGenerator:
     """Decorator: główny model → jedno ponowienie przy przeciążeniu → model zapasowy.
 
     Ma ten sam interfejs co dekorowany generator, więc reszta aplikacji nie wie, że istnieje.
+
+    Przekroczenie czasu (AppError AI_TIMEOUT z adaptera) celowo NIE przełącza na model zapasowy:
+    po 20 s czekania wolniejszy model nie zmieści się w 28 s na całe żądanie, więc użytkownik
+    dostaje szybki, czytelny błąd. Model zapasowy jest na błędy dostawcy (404, 429, 500, 503).
     """
 
     def __init__(
