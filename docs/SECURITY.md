@@ -14,7 +14,7 @@ zaakceptowane · — nie dotyczy tej architektury.
 | [`scripts/security/ai_probe.py`](../scripts/security/ai_probe.py) | 6 PDF-ów z prompt injection: nadpisanie instrukcji, wyciąganie promptu systemowego, ukryty biały tekst 1 pt, payload XSS, sfałszowany JSON, „pobierz adres metadanych GCP”. Prawdziwe wywołania Gemini. |
 | Przeglądarka | Wynik z payloadami XSS (`<img onerror>`, `<svg onload>`, `javascript:`) wstrzyknięty do historii w `localStorage` i wyświetlony we wszystkich widokach. Próba prototype pollution przez klucz `__proto__`. |
 | Testy jednostkowe | Bomba dekompresji, obraz 60 000×60 000 px, strona 200×200 cali, POST z obcego Origin (`backend/tests`). |
-| `pip-audit`, `npm audit`, gitleaks | Znane podatności w zależnościach i sekrety w historii Git. Workflow `security.yml`: przy każdym pushu i PR (bez filtra ścieżek) oraz co tydzień. gitleaks dodatkowo blokuje deploy backendu. |
+| `pip-audit`, `npm audit`, gitleaks | Znane podatności w zależnościach i sekrety w historii Git. Workflow `security.yml`: przy każdym pushu i PR (bez filtra ścieżek) oraz co tydzień. gitleaks dodatkowo blokuje deploy backendu. Akcje GitHub są przypięte do SHA commitu, obraz `uv` w Dockerfile do digestu, a Dependabot co tydzień proponuje aktualizacje. |
 | Przegląd kodu | `grep` po niebezpiecznych wywołaniach (`subprocess`, `eval`, `pickle`, `open`, `dangerouslySetInnerHTML`, …) i analiza przepływu danych. |
 
 Wynik: sondy HTTP na produkcji przed poprawkami 28/29 (jedyny błąd: cross-site POST, poprawka 4), po wdrożeniu poprawek 27/27 (lokalnie i na produkcji, bez testu limitu); prompt injection 6/6,
@@ -42,7 +42,7 @@ XSS 0 wykonanych skryptów, `pip-audit` i `npm audit` — 0 podatności.
 | Missing Input Validation | ✅ | Rozmiar (10 MB), sygnatura `%PDF-`, MIME, liczba stron (150), szyfrowanie, liczba stron do OCR (10), długość tekstu (200 tys. znaków), a od teraz także rozmiar strumieni i obrazów. |
 | Mass Assignment | ✅ | Jedynym polem żądania jest `file`. Pola `fileName`, `pages` i `meta` ustawia kod, nie model ani klient. Nadmiarowe pola z odpowiedzi modelu są odrzucane (`extra="ignore"`), a nie przepisywane. |
 | Exception Leakage | ✅ | Każdy nieoczekiwany wyjątek → `INTERNAL` z ogólnym komunikatem. `/docs`, `/redoc` i `/openapi.json` są wyłączone (404). Sondy z błędnym multipart i JSON-em nie ujawniły stack trace. |
-| Memory Exhaustion | 🔧 | Poprawki 1–3. Odczyt uploadu jest ograniczony do `max_file_bytes + 1`. Zbyt duży `Content-Length` jest odrzucany od razu (413), a upload `chunked` 12 MB też dostaje 413. |
+| Memory Exhaustion | 🔧 | Poprawki 1–3. Odczyt uploadu jest ograniczony do `max_file_bytes + 1`. Zbyt duży `Content-Length` jest odrzucany od razu (413), a upload `chunked` 12 MB też dostaje 413. Zastrzeżenie: bez `Content-Length` aplikacja odrzuca plik dopiero po jego odebraniu (Starlette zapisuje multipart do pliku tymczasowego), więc przed bardzo dużym uploadem chroni limit żądania Cloud Run (32 MB), a nie kod. |
 | Async Blocking | ✅ | Parsowanie i OCR działają w `asyncio.to_thread`, a Gemini przez klienta asynchronicznego. |
 | Race Conditions | ✅ | Jedyny współdzielony stan (dzienny licznik) jest chroniony `threading.Lock`. Żądania nie dzielą danych. |
 | Unhandled Exceptions | ✅ | Globalne handlery dla `AppError`, `RateLimitExceeded` i `RequestValidationError`; `except Exception` w endpoincie. |
@@ -93,7 +93,7 @@ XSS 0 wykonanych skryptów, `pip-audit` i `npm audit` — 0 podatności.
 | CORS / kontrola Origin | 🔧 | CORS tylko dla `https://krystian-lab.github.io`, metody GET/POST, nagłówek `Content-Type`. Preflight z obcego origin → brak `Access-Control-Allow-Origin`. Od teraz POST z obcym `Origin` → 403. |
 | CSRF | 🔧 | Poprawka 4. Brak ciasteczek i sesji, więc klasyczny CSRF (działanie w imieniu zalogowanego) nie istnieje. |
 | Rate limiting / spam | ✅ | Opisane wyżej. IP brane z **ostatniego** wpisu `X-Forwarded-For` (dopisywanego przez Google); podrobiony nagłówek nie omija limitu (sprawdzone na produkcji). Brak CAPTCHA: limity wystarczają przy darmowym planie AI. |
-| Limity wielkości / timeouty | ✅ | 413 dla nagłówka i dla `chunked`. Timeouty opisane wyżej. |
+| Limity wielkości / timeouty | ✅ | 413 dla nagłówka i dla `chunked` (ten drugi po odebraniu pliku; górny limit trzyma Cloud Run, 32 MB). Timeouty opisane wyżej. |
 | Walidacja Content-Type | ✅ | JSON zamiast multipart → 400, `image/png` → 415, HTML z doklejonym `%PDF-` → 422. |
 | WebSocket | — | Nie używane. |
 | Replay attacks | — | Operacja jest idempotentna i bez skutków ubocznych poza zużyciem limitu, który jest już ograniczony. |
