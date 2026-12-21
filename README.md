@@ -30,10 +30,11 @@ React SPA (GitHub Pages) ──POST /api/analyze──▶ FastAPI (Cloud Run) �
 ```
 
 ```
-frontend/   React 19 + Vite + TypeScript strict — src/{api,components,lib}, testy Vitest
-backend/    Python 3.14 + FastAPI — app/{main,pdf_reader,chunking,llm,analyzer,postprocess,schema}
+frontend/   React 19 + Vite + TypeScript strict — src/{api,components,hooks,lib,state}, testy Vitest
+backend/    Python 3.14 + FastAPI — app/{api,services,adapters,domain} + main.py (składanie zależności)
 shared/     fixtures/{valid,invalid}/*.json — wspólny kontrakt schematu dla pytest i Vitest
-docs/       REQUIREMENTS.md, ARCHITECTURE.md, DEPLOYMENT.md
+docs/       REQUIREMENTS, ARCHITECTURE, DEPLOYMENT, SECURITY, QUALITY, EDGE_CASES
+scripts/    testy na żywym API: przypadki brzegowe, ocena jakości, sondy bezpieczeństwa
 ```
 
 Pełny opis i uzasadnienia: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Najważniejsze decyzje:
@@ -107,14 +108,14 @@ Wdrożenie (GCP + GitHub): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Znane ograniczenia
 
-Przegląd bezpieczeństwa (OWASP, prompt injection, infrastruktura) z wynikami testów: [docs/SECURITY.md](docs/SECURITY.md). Ocena jakości odpowiedzi AI względem ręcznego wzorca: [docs/QUALITY.md](docs/QUALITY.md).
-
 - **Darmowy plan Gemini** ma niskie limity (rzędu kilkuset zapytań dziennie) i może używać przesłanych danych — aplikacja nie nadaje się do dokumentów poufnych.
 - **Cold start** Cloud Run (`min-instances=0`): pierwsze żądanie po dłuższej przerwie może trwać kilka sekund dłużej; łagodzi to rozgrzewanie przy wejściu na stronę.
 - **OCR** ograniczony do 10 stron i 15 s; jakość zależy od skanu. Tekst z OCR może zawierać błędy (UI pokazuje ostrzeżenie).
 - Limity żądań są liczone w pamięci instancji (bez Redisa) — przy kilku instancjach są przybliżone.
-- Licznik zdań jest heurystyczny; nietypowe skróty mogą zaniżyć lub zawyżyć liczbę zdań (wtedy działa ponowna próba).
+- Licznik zdań jest heurystyczny; nietypowe skróty mogą zaniżyć lub zawyżyć liczbę zdań. Backend wtedy ponawia zapytanie, a frontend celowo odrzuca wynik spoza 3–5 zdań (brief: „walidowany przed wyświetleniem”); oba liczniki mają wspólne przypadki testowe.
 - Treść podsumowania generuje model — mimo zabezpieczeń może zawierać błędy; kwoty niepotwierdzone w tekście są oznaczane ostrzeżeniem.
-- Rozbieżność kwoty zapisanej cyframi i słownie nie jest zgłaszana; przy bardzo słabych skanach OCR potrafi pomylić cyfry w numerach i datach.
+- Rozbieżność kwoty zapisanej cyframi i słownie nie jest sprawdzana w kodzie — zgłasza ją model w kluczowych punktach, ale nie zawsze; przy bardzo słabych skanach OCR potrafi pomylić cyfry w numerach i datach.
 - Wyniki testów brzegowych (skany, 140 stron, puste/uszkodzone/zaszyfrowane pliki, błędne i łamane kwoty): [docs/EDGE_CASES.md](docs/EDGE_CASES.md).
 - PyMuPDF jest na licencji AGPL — w porządku dla publicznego repozytorium, wymagałoby uwagi w produkcie zamkniętym.
+
+Szczegóły: bezpieczeństwo — [docs/SECURITY.md](docs/SECURITY.md), jakość odpowiedzi AI — [docs/QUALITY.md](docs/QUALITY.md).

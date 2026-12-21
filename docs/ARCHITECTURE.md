@@ -1,6 +1,6 @@
-# PDF Insight — architektura (wersja robocza 0.1)
+# PDF Insight — architektura
 
-Bazuje na [REQUIREMENTS.md](REQUIREMENTS.md). Status: **zatwierdzona** (implementacja zgodna; drobne odstępstwa opisane w README).
+Bazuje na [REQUIREMENTS.md](REQUIREMENTS.md). Opisuje stan zgodny z kodem; odstępstwa od pierwotnego planu są zaznaczone w tekście.
 
 ---
 
@@ -30,27 +30,35 @@ Zasada: **frontend nic nie wie o AI** — wysyła plik, dostaje zwalidowany JSON
 pdf-insight/
 ├── frontend/
 │   ├── src/
-│   │   ├── api/            client.ts            — fetch do backendu, timeout, mapowanie błędów
+│   │   ├── api/            client.ts            — XMLHttpRequest (postęp uploadu), timeout, mapowanie błędów
 │   │   ├── components/     UploadZone, ProcessingState, ErrorState, EmptyState,
-│   │   │                   ResultView (+ DocumentCard, SummaryCard, KeyPoints, Entities,
-│   │   │                   AmountsTable, DatesTable, Keywords), JsonPreview, HistoryPanel, AiNotice
-│   │   ├── lib/            schema.ts (Zod), fileValidation.ts, history.ts, download.ts, format.ts, messages.ts (PL)
-│   │   ├── App.tsx         — maszyna stanów UI
+│   │   │                   ResultView (karty składane z Card / Fact / ItemList), JsonPreview,
+│   │   │                   HistoryPanel, AiNotice
+│   │   ├── state/          analysisMachine.ts — maszyna stanów ekranu (czysty reducer)
+│   │   ├── hooks/          useAnalysis (cykl życia analizy), useHistory (stan historii)
+│   │   ├── lib/            schema.ts (Zod), fileValidation.ts, history.ts (repozytorium),
+│   │   │                   download.ts, format.ts, messages.ts (PL)
+│   │   ├── App.tsx         — kompozycja hooków i widoków
 │   │   └── main.tsx
 │   ├── tests/              *.test.ts (Vitest)
 │   ├── vite.config.ts      base: '/<repo>/'
 │   └── .env.example        VITE_API_URL=
 ├── backend/
 │   ├── app/
-│   │   ├── main.py         — FastAPI, CORS, rate limit, trasy, handler błędów
+│   │   ├── main.py         — composition root: składa adaptery z serwisem, tworzy FastAPI
 │   │   ├── config.py       — pydantic-settings (env)
-│   │   ├── schema.py       — modele Pydantic = kontrakt wyniku
-│   │   ├── pdf_reader.py   — PyMuPDF: tekst per strona, wykrycie skanów, render PNG
-│   │   ├── chunking.py     — podział długiego tekstu
-│   │   ├── llm.py          — klient Gemini, prompty, structured output
-│   │   ├── analyzer.py     — orkiestracja: single-pass / map-reduce, retry, post-processing
-│   │   ├── postprocess.py  — normalizacja i deduplikacja, ostrzeżenia
-│   │   └── errors.py       — kody błędów + komunikaty PL
+│   │   ├── api/            — HTTP: routes.py (endpointy), security.py (Origin, limity,
+│   │   │                     nagłówki), errors.py (jeden format błędów)
+│   │   ├── services/       — logika aplikacji, zależna tylko od portów:
+│   │   │                     ports.py (Protocol: JsonGenerator, OcrEngine, PdfReader),
+│   │   │                     analysis.py (przypadek użycia), strategies.py (single-pass /
+│   │   │                     map-reduce), structured.py (JSON → Pydantic + ponowienie),
+│   │   │                     postprocessing.py (potok kroków), prompts.py, chunking.py
+│   │   ├── adapters/       — świat zewnętrzny: gemini.py, resilience.py (retry/fallback),
+│   │   │                     tesseract.py, pdf_reader.py (PyMuPDF)
+│   │   └── domain/         — modele i reguły bez I/O: schema.py (kontrakt wyniku), errors.py,
+│   │                         document.py, grounding.py (kwoty/daty w tekście), sentences.py,
+│   │                         language.py, iso_codes.py
 │   ├── tests/              pytest
 │   ├── Dockerfile
 │   ├── pyproject.toml      (uv)
@@ -172,7 +180,7 @@ Limity darmowego planu zmieniają się — sprawdzić aktualne w AI Studio. Plik
 
 ## 5. Frontend
 
-### Maszyna stanów (`App.tsx`)
+### Maszyna stanów (`state/analysisMachine.ts`)
 
 ```mermaid
 stateDiagram-v2
@@ -189,16 +197,16 @@ stateDiagram-v2
 
 - **processing** — etapy „Wysyłanie pliku…" (postęp uploadu przez `XMLHttpRequest`) → „Analiza AI…" z licznikiem sekund; `aria-live="polite"`; anulowanie (`AbortController`).
 - Ponowna walidacja Zod odpowiedzi backendu — frontend **nie ufa** backendowi (wymóg „walidowany przed wyświetleniem").
-- Walidacja pliku przed wysłaniem: rozszerzenie/MIME, sygnatura `%PDF-` (pierwsze 5 bajtów), ≤ 10 MB.
+- Walidacja pliku przed wysłaniem: rozszerzenie/MIME, sygnatura `%PDF-` w pierwszym 1 KB (specyfikacja PDF dopuszcza bajty przed nagłówkiem), ≤ 10 MB.
 
 ### Widok wyniku (F-05)
 Karty: **Dokument** (typ, tytuł, data, język, strony, badge „OCR: str. 11"), **Podsumowanie**, **Kluczowe punkty**, **Podmioty** (organizacje / osoby), **Kwoty** (tabela; formatowanie `Intl.NumberFormat('pl-PL', {style:'currency'})`), **Daty** (tabela, format PL), **Słowa kluczowe** (chipy), **Ostrzeżenia**. Zakładka **JSON** z podglądem (`<pre>`, przycisk „Kopiuj") i przycisk **„Pobierz JSON"** (`Blob` → `<nazwa-pliku>.insight.json`). Pobierany plik = dokładnie zwalidowany obiekt.
 
 ### Historia (F-09)
-`localStorage['pdf-insight:history:v1']`, maks. 10 wpisów `{id, createdAt, result}` (bez samego PDF). Przy odczycie każdy wpis walidowany Zod — uszkodzone pomijane. Obsługa `QuotaExceededError` (usuwanie najstarszych). Przycisk „Wyczyść historię".
+`localStorage['pdf-insight:history:v1']`, maks. 10 wpisów `{id, savedAt, result}` (bez samego PDF). Dostęp przez `HistoryRepository` z wstrzykiwanym magazynem. Przy odczycie każdy wpis walidowany Zod — uszkodzone pomijane. Obsługa `QuotaExceededError` (usuwanie najstarszych). Przycisk „Wyczyść historię".
 
 ### UX / dostępność
-- Strefa drop = `<label>` powiązany z ukrytym `<input type="file" accept="application/pdf">` → działa Tab/Enter/Spacja; widoczny focus.
+- Strefa drop przyjmuje przeciągnięty plik, a wybór z dysku otwiera `<button>`, który uruchamia ukryty `<input type="file" accept="application/pdf">` → działa Tab/Enter/Spacja; widoczny focus.
 - Mobile-first od 360 px (CSS Grid, jedna kolumna < 720 px). Bez biblioteki UI — jeden arkusz `styles.css` ze zmiennymi CSS (motyw jasny/ciemny), kontrast WCAG AA.
 - Brak routingu (jeden ekran) → pułapka HashRouter/404 nie występuje.
 - Wszystkie teksty w `lib/messages.ts` (PL).
@@ -211,7 +219,7 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 
 | Frontend | Backend |
 |---|---|
-| react 18, react-dom, zod | fastapi, uvicorn, python-multipart, pytesseract (+ binarka tesseract w obrazie) |
+| react 19, react-dom, zod | fastapi, uvicorn, python-multipart, pytesseract (+ binarka tesseract w obrazie) |
 | vite, typescript (strict + `noUncheckedIndexedAccess`) | pydantic v2, pydantic-settings |
 | vitest, @testing-library/react, jsdom | pymupdf ⚠ licencja AGPL — OK dla publicznego repo |
 | eslint (typescript-eslint strict, react-hooks, `no-console`, `@typescript-eslint/no-explicit-any`), prettier | google-genai, slowapi |
@@ -235,12 +243,14 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 | Vitest — lib | walidacja pliku (MIME, sygnatura, 10 MB), historia (limit 10, uszkodzone wpisy, quota), nazwa pliku do pobrania |
 | Vitest — komponenty | stany empty / processing / error + „Ponów" / success (smoke) |
 | pytest — schema | te same fixtures co Vitest (kontrakt) |
-| pytest — pdf_reader | PDF generowany w teście PyMuPDF: strona z tekstem, strona z samym obrazem tekstu → OCR zwraca oczekiwane słowa, PDF zaszyfrowany, przekroczony limit stron OCR |
-| pytest — analyzer | mock LLM: sukces, 1 zła odpowiedź → retry → OK, 2 złe → 502, 429 → fallback modelu, map-reduce scalanie |
+| pytest — pdf_reader (adapter) | PDF generowany w teście PyMuPDF: strona z tekstem, strona z samym obrazem tekstu → OCR zwraca oczekiwane słowa, PDF zaszyfrowany, przekroczony limit stron OCR |
+| pytest — serwis analizy, ResilientGenerator, potok | mock LLM: sukces, 1 zła odpowiedź → retry → OK, 2 złe → 502, 429/503 → ponowienie i model zapasowy, map-reduce scalanie, kroki post-processingu; OCR przez atrapę `FakeOcr` |
 | pytest — API | 413, 415, CORS (obca domena odrzucona), rate limit 429 |
 | ręcznie (E2E) | plik testowy: T1–T9 z REQUIREMENTS.md §7; czas < 30 s na demo |
 
-## 9. Plan implementacji (kolejność = MUST najpierw, każdy krok = commit)
+## 9. Pierwotny plan implementacji
+
+> Plan sporządzony przed implementacją — zostawiony jako zapis kolejności prac (MUST najpierw). Historia commitów go nie odzwierciedla 1:1: kod powstał w sesji z AI, a repozytorium zostało później przeniesione do nowego, z historią uporządkowaną w kilka logicznych commitów.
 
 1. `chore:` szkielet monorepo, `.gitignore` (`.env`!), `.env.example`, lint/format obu części
 2. `feat(backend):` schema Pydantic + fixtures + testy
@@ -261,5 +271,5 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 |---|---|---|
 | D1 | OCR | ✅ **Tesseract na backendzie** (`pol+eng`, 300 DPI, maks. 10 stron / 15 s). |
 | D2 | Deploy backendu | ✅ **GitHub Actions + Workload Identity Federation**. |
-| D3 | Nazwa repo / konto GitHub | ⏳ potrzebne do `base` w Vite, CORS i warunku WIF — można podać na etapie kroku 9. |
+| D3 | Nazwa repo / konto GitHub | ✅ `Krystian-lab/pdf-insight` — `base: '/pdf-insight/'`, CORS dla `https://krystian-lab.github.io`, warunek WIF na to repo. |
 | D4 | Wygląd | ✅ czysty CSS, jasny + ciemny motyw wg `prefers-color-scheme`. |
