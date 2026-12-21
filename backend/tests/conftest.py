@@ -1,25 +1,67 @@
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 import pymupdf
 import pytest
 
 from app.config import Settings
-from app.llm import GeneratedText, JsonSchema
+from app.services.ports import GeneratedText, JsonSchema
 
 FIXTURES = Path(__file__).resolve().parents[2] / "shared" / "fixtures"
 
 
-def llm_payload() -> dict[str, Any]:
+class _Document(TypedDict):
+    language: str
+    type: str
+    title: str | None
+    date: str | None
+
+
+class _Amount(TypedDict):
+    value: float
+    currency: str
+    context: str
+
+
+class _Date(TypedDict):
+    date: str
+    context: str
+
+
+class _Entities(TypedDict):
+    organizations: list[str]
+    people: list[str]
+
+
+class LlmPayload(TypedDict):
+    """Odpowiedź modelu w postaci JSON — typowana, żeby testy mogły ją bezpiecznie psuć."""
+
+    document: _Document
+    summary: str
+    keyPoints: list[str]
+    entities: _Entities
+    amounts: list[_Amount]
+    dates: list[_Date]
+    keywords: list[str]
+
+
+def llm_payload() -> LlmPayload:
     """Poprawna odpowiedź modelu (bez fileName/pages, które ustala kod)."""
-    data: dict[str, Any] = json.loads(
-        (FIXTURES / "valid" / "brief-example.json").read_text(encoding="utf-8")
-    )
-    data["document"].pop("fileName")
-    data["document"].pop("pages")
-    return data
+    raw = json.loads((FIXTURES / "valid" / "brief-example.json").read_text(encoding="utf-8"))
+    raw["document"].pop("fileName")
+    raw["document"].pop("pages")
+    payload: LlmPayload = raw
+    return payload
+
+
+@dataclass(frozen=True)
+class Call:
+    system: str
+    prompt: str
+    schema: JsonSchema
 
 
 class FakeGenerator:
@@ -27,10 +69,10 @@ class FakeGenerator:
 
     def __init__(self, replies: list[str | Exception] | Callable[[str, JsonSchema], str]) -> None:
         self._replies = replies
-        self.calls: list[dict[str, Any]] = []
+        self.calls: list[Call] = []
 
     async def generate(self, *, system: str, prompt: str, schema: JsonSchema) -> GeneratedText:
-        self.calls.append({"system": system, "prompt": prompt, "schema": schema})
+        self.calls.append(Call(system, prompt, schema))
         if callable(self._replies):
             return GeneratedText(self._replies(prompt, schema), "fake-model")
         reply = self._replies.pop(0)

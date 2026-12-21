@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.schema import AnalysisResult
-from app.sentences import count_sentences
+from app.domain.schema import AnalysisResult
+from app.domain.sentences import count_sentences
 
 FIXTURES = Path(__file__).resolve().parents[2] / "shared" / "fixtures"
 VALID = sorted((FIXTURES / "valid").glob("*.json"))

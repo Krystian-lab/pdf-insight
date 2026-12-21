@@ -11,8 +11,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from app.iso_codes import CURRENCY_CODES, LANGUAGE_CODES
-from app.sentences import count_sentences
+from app.domain.iso_codes import CURRENCY_CODES, LANGUAGE_CODES
+from app.domain.sentences import count_sentences
 
 DocumentType = Literal["faktura", "umowa", "oferta", "raport", "inne"]
 

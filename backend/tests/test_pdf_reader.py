@@ -1,11 +1,37 @@
 import pymupdf
 import pytest
 
-from app import pdf_reader
+from app.adapters import pdf_reader
+from app.adapters.pdf_reader import PyMuPdfReader, clean_text
+from app.adapters.tesseract import TesseractOcr
 from app.config import Settings
-from app.errors import AppError
-from app.pdf_reader import clean_text, extract_pdf, has_pdf_signature, tesseract_available
+from app.domain.document import ExtractedPdf, has_pdf_signature
+from app.domain.errors import AppError
+from app.services.ports import OcrError, OcrText
 from tests.conftest import make_pdf
+
+
+def extract_pdf(data: bytes, settings: Settings) -> ExtractedPdf:
+    ocr = TesseractOcr(settings.ocr_languages, settings.tesseract_cmd)
+    return PyMuPdfReader(settings, ocr).extract(data)
+
+
+class FakeOcr:
+    """Atrapa portu OcrEngine — logika OCR (limity, ostrzeżenia) testowana bez Tesseracta."""
+
+    def __init__(self, *results: OcrText | Exception, available: bool = True) -> None:
+        self._results = list(results)
+        self._available = available
+
+    def available(self) -> bool:
+        return self._available
+
+    def recognize(self, image: object, timeout_s: float) -> OcrText:
+        result = self._results.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
 
 TEXT = "Umowa ramowa nr 14/2026 o wdrozenie systemu CRM. Kwota 184 500,00 zl netto."
 
@@ -63,7 +89,7 @@ def test_only_scans_without_ocr_has_no_content(settings: Settings) -> None:
 
 
 needs_tesseract = pytest.mark.skipif(
-    not tesseract_available(Settings(_env_file=None)),
+    not TesseractOcr("pol+eng").available(),
     reason="Tesseract nie jest zainstalowany (test uruchamia się w CI i w Dockerze)",
 )
 
@@ -152,3 +178,32 @@ def test_huge_page_is_rendered_within_pixel_budget() -> None:
     page = doc.new_page(width=14400, height=14400)  # maksymalny rozmiar strony PDF
     image = pdf_reader._render(page, 300)
     assert image.width * image.height <= pdf_reader.MAX_RENDER_PIXELS
+
+
+def test_scanned_page_goes_through_ocr_port(settings: Settings) -> None:
+    pdf = make_pdf([TEXT, "skan"], image_pages=frozenset({2}))
+    result = PyMuPdfReader(settings, FakeOcr(OcrText("ANEKS NR 1 13100 PLN", 91.0))).extract(pdf)
+    assert result.ocr_pages == [2]
+    assert result.pages[1].text == "ANEKS NR 1 13100 PLN"
+    assert result.pages[1].source == "ocr"
+    assert any("odczytano przez OCR" in w for w in result.warnings)
+
+
+def test_low_confidence_ocr_is_flagged(settings: Settings) -> None:
+    pdf = make_pdf([TEXT, "skan"], image_pages=frozenset({2}))
+    result = PyMuPdfReader(settings, FakeOcr(OcrText("ANEKS NR 1", 42.0))).extract(pdf)
+    assert any("Niska jakość skanu na stronach 2" in w for w in result.warnings)
+
+
+def test_failed_ocr_page_is_skipped_with_warning(settings: Settings) -> None:
+    pdf = make_pdf([TEXT, "skan"], image_pages=frozenset({2}))
+    result = PyMuPdfReader(settings, FakeOcr(OcrError("timeout"))).extract(pdf)
+    assert result.ocr_pages == []
+    assert result.skipped_pages == [2]
+
+
+def test_unavailable_ocr_skips_scanned_pages(settings: Settings) -> None:
+    pdf = make_pdf([TEXT, "skan"], image_pages=frozenset({2}))
+    result = PyMuPdfReader(settings, FakeOcr(available=False)).extract(pdf)
+    assert result.skipped_pages == [2]
+    assert any("OCR jest niedostępny" in w for w in result.warnings)

@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterable
 
-from app.schema import Amount, DateItem
+from app.domain.schema import Amount, DateItem
 
 # Liczby w zapisie polskim i angielskim: „184 500,00", „2 500 000", „12,300.00", „8600", „4,2".
 _NUMBER = re.compile(

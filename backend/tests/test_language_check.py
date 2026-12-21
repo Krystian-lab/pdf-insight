@@ -2,9 +2,10 @@ import json
 
 import pytest
 
-from app.analyzer import generate_validated, language_problems
-from app.language_check import detect_other_language
-from app.schema import LlmAnalysis
+from app.domain.language import detect_other_language
+from app.domain.schema import LlmAnalysis
+from app.services.strategies import language_problems
+from app.services.structured import StructuredLlm
 from tests.conftest import FakeGenerator, llm_payload
 
 EN = (
@@ -42,18 +43,18 @@ def _payload(summary: str) -> str:
 
 async def test_summary_in_wrong_language_is_retried_once() -> None:
     gen = FakeGenerator([_payload(EN), _payload(PL)])
-    result, _ = await generate_validated(
-        gen, LlmAnalysis, system="s", prompt="p", schema={}, soft_check=language_problems
+    result, _ = await StructuredLlm(gen).generate(
+        LlmAnalysis, system="s", prompt="p", schema={}, soft_check=language_problems
     )
     assert result.summary == PL
     assert len(gen.calls) == 2
-    assert "written in 'en'" in gen.calls[1]["prompt"]
-    assert "do not shorten the amounts" in gen.calls[1]["prompt"]
+    assert "written in 'en'" in gen.calls[1].prompt
+    assert "do not shorten the amounts" in gen.calls[1].prompt
 
 
 async def test_wrong_language_twice_is_accepted_not_failed() -> None:
     gen = FakeGenerator([_payload(EN), _payload(EN)])
-    result, _ = await generate_validated(
-        gen, LlmAnalysis, system="s", prompt="p", schema={}, soft_check=language_problems
+    result, _ = await StructuredLlm(gen).generate(
+        LlmAnalysis, system="s", prompt="p", schema={}, soft_check=language_problems
     )
     assert result.summary == EN

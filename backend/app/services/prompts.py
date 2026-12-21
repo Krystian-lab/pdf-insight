@@ -1,34 +1,12 @@
-"""Klient Gemini, prompty i schematy structured output."""
+"""Prompty i schematy JSON dla structured output — wiedza o tym, CO zlecamy modelowi.
 
-import asyncio
-import logging
+Niezależne od dostawcy: adapter (app.adapters.gemini) wie tylko, JAK wysłać zapytanie.
+"""
+
 import secrets
-from typing import Any, Protocol
 
-from google import genai
-from google.genai import errors as genai_errors
-from google.genai import types
-
-from app.config import Settings
-from app.errors import AppError
-from app.iso_codes import DOCUMENT_TYPES
-
-log = logging.getLogger(__name__)
-
-JsonSchema = dict[str, Any]
-
-
-class JsonGenerator(Protocol):
-    """Abstrakcja nad dostawcą LLM — w testach podmieniana atrapą."""
-
-    async def generate(self, *, system: str, prompt: str, schema: JsonSchema) -> GeneratedText: ...
-
-
-class GeneratedText:
-    def __init__(self, text: str | None, model: str) -> None:
-        self.text = text
-        self.model = model
-
+from app.domain.iso_codes import DOCUMENT_TYPES
+from app.services.ports import JsonSchema
 
 # ---- Prompty -------------------------------------------------------------------------------
 
@@ -206,66 +184,3 @@ REDUCE_SCHEMA: JsonSchema = _obj(
         "keywords": _STR_LIST,
     }
 )
-
-
-# ---- Klient Gemini --------------------------------------------------------------------------
-
-# Błędy, po których warto spróbować dalej. 404: model wycofany dla nowych kont.
-_FALLBACK_STATUSES = {404, 429, 500, 503}
-# Chwilowe przeciążenie Google („high demand") — ten sam model po krótkiej przerwie.
-_TRANSIENT_STATUSES = {500, 503}
-RETRY_DELAY_S = 1.5
-
-
-def attempt_plan(primary: str, fallback: str) -> list[tuple[str, bool]]:
-    """Kolejność prób: (model, czy_tylko_po_błędzie_chwilowym)."""
-    plan = [(primary, False), (primary, True)]
-    if fallback and fallback != primary:
-        plan.append((fallback, False))
-    return plan
-
-
-class GeminiGenerator:
-    def __init__(self, settings: Settings) -> None:
-        self._settings = settings
-        self._client = genai.Client(api_key=settings.gemini_api_key.get_secret_value())
-
-    async def generate(self, *, system: str, prompt: str, schema: JsonSchema) -> GeneratedText:
-        plan = attempt_plan(self._settings.gemini_model, self._settings.gemini_fallback_model)
-        last_error: genai_errors.APIError | None = None
-        for model, only_if_transient in plan:
-            if only_if_transient:
-                if last_error is None or last_error.code not in _TRANSIENT_STATUSES:
-                    continue
-                await asyncio.sleep(RETRY_DELAY_S)
-            try:
-                return await self._call(model, system, prompt, schema)
-            except genai_errors.APIError as exc:
-                last_error = exc
-                log.warning("Gemini %s: błąd %s", model, exc.code)
-                if exc.code not in _FALLBACK_STATUSES:
-                    break
-        raise AppError("AI_UNAVAILABLE") from last_error
-
-    async def _call(
-        self, model: str, system: str, prompt: str, schema: JsonSchema
-    ) -> GeneratedText:
-        config = types.GenerateContentConfig(
-            system_instruction=system,
-            temperature=self._settings.gemini_temperature,
-            response_mime_type="application/json",
-            response_json_schema=schema,
-            thinking_config=types.ThinkingConfig(
-                thinking_level=types.ThinkingLevel(self._settings.gemini_thinking_level.upper())
-            ),
-        )
-        try:
-            response = await asyncio.wait_for(
-                self._client.aio.models.generate_content(
-                    model=model, contents=prompt, config=config
-                ),
-                timeout=self._settings.llm_call_timeout_s,
-            )
-        except TimeoutError as exc:
-            raise AppError("AI_TIMEOUT") from exc
-        return GeneratedText(response.text, model)

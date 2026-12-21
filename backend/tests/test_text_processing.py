@@ -1,15 +1,15 @@
 import pytest
 
-from app import chunking
-from app.pdf_reader import PageText
-from app.postprocess import (
+from app.domain.document import PageText
+from app.domain.grounding import (
     date_in_text,
     dedupe_dates,
     dedupe_strings,
     numbers_in_text,
     ungrounded_amounts,
 )
-from app.schema import Amount, DateItem
+from app.domain.schema import Amount, DateItem
+from app.services import chunking
 
 
 def test_numbers_in_polish_and_english_formats() -> None:

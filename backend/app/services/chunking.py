@@ -1,6 +1,6 @@
 """Składanie tekstu stron w treść dla modelu i podział długich dokumentów na fragmenty."""
 
-from app.pdf_reader import PageText
+from app.domain.document import PageText
 
 
 def render_page(page: PageText) -> str:

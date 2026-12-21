@@ -3,8 +3,10 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
+from app.api.routes import safe_file_name
+from app.api.security import client_ip
 from app.config import Settings
-from app.main import client_ip, create_app, safe_file_name
+from app.main import create_app
 from tests.conftest import FakeGenerator, llm_payload, make_pdf
 
 PDF = make_pdf(["Umowa serwisowa. Wynagrodzenie 12 500,00 zł netto. Płatność 01.10.2026."])
