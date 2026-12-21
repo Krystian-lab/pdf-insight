@@ -22,6 +22,21 @@ def test_numbers_in_polish_and_english_formats() -> None:
         assert value in found, value
 
 
+def test_percent_does_not_ground_an_amount() -> None:
+    assert 100.0 not in numbers_in_text("Rabat 100% opłaty abonamentowej.")
+    assert 99.82 not in numbers_in_text("Dostępność 99,82 %")
+
+
+def test_metres_are_not_millions() -> None:
+    found = numbers_in_text("Kabel ma 5 m długości.")
+    assert 5_000_000.0 not in found
+    assert 5.0 in found
+
+
+def test_english_million_still_grounds() -> None:
+    assert 3_000_000.0 in numbers_in_text("a fee of 3 million EUR")
+
+
 def test_number_broken_across_lines() -> None:
     found = numbers_in_text("abonament (295\n200,00 zł za 24 miesiące)")
     assert 295200.0 in found

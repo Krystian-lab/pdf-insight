@@ -10,8 +10,11 @@ _NUMBER = re.compile(
     r"(?<![\d,.])\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)"  # z separatorami tysięcy
     r"|(?<![\d,.])\d+(?:[.,]\d+)?"  # zwykła liczba
 )
-_MULTIPLIERS = {"tys": 1e3, "k": 1e3, "mln": 1e6, "m": 1e6, "mld": 1e9, "bn": 1e9}
-_MULTIPLIER_AFTER = re.compile(r"\s*(tys|mln|mld|k|m|bn)\b\.?", re.IGNORECASE)
+# Bez samego „m": „5 m" to częściej metry niż miliony i potwierdzałoby zmyśloną kwotę 5 000 000.
+_MULTIPLIERS = {"tys": 1e3, "k": 1e3, "mln": 1e6, "million": 1e6, "mld": 1e9, "bn": 1e9}
+_MULTIPLIER_AFTER = re.compile(r"\s*(tys|mln|million|mld|k|bn)\b\.?", re.IGNORECASE)
+# Procent to nie kwota: „rabat 100%" nie może potwierdzić kwoty 100 PLN.
+_PERCENT_AFTER = re.compile(r"\s*%")
 
 
 def _candidates(token: str) -> set[float]:
@@ -47,6 +50,8 @@ def numbers_in_text(text: str) -> set[float]:
     # Zawijanie wierszy w PDF potrafi rozciąć liczbę: „295⏎200,00 zł" — łączymy białe znaki.
     text = re.sub(r"\s+", " ", text)
     for match in _NUMBER.finditer(text):
+        if _PERCENT_AFTER.match(text, match.end()):
+            continue
         values = {v for variant in _variants(match.group(0)) for v in _candidates(variant)}
         for value in values:
             found.add(round(value, 2))
