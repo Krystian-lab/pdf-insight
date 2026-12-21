@@ -4,11 +4,10 @@ import { messages } from '../lib/messages';
 interface Props {
   onFile: (file: File) => void;
   onReject: (message: string) => void;
-  disabled?: boolean;
   compact?: boolean;
 }
 
-export function UploadZone({ onFile, onReject, disabled = false, compact = false }: Props) {
+export function UploadZone({ onFile, onReject, compact = false }: Props) {
   const inputId = useId();
   const hintId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -26,13 +25,13 @@ export function UploadZone({ onFile, onReject, disabled = false, compact = false
 
   const onDragOver = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
-    if (!disabled) setDragging(true);
+    setDragging(true);
   };
 
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragging(false);
-    if (!disabled) handleFiles(event.dataTransfer.files);
+    handleFiles(event.dataTransfer.files);
   };
 
   return (
@@ -61,7 +60,6 @@ export function UploadZone({ onFile, onReject, disabled = false, compact = false
         type="button"
         className="btn btn--primary"
         onClick={() => inputRef.current?.click()}
-        disabled={disabled}
         aria-describedby={hintId}
       >
         {messages.dropButton}
@@ -76,7 +74,6 @@ export function UploadZone({ onFile, onReject, disabled = false, compact = false
         accept="application/pdf,.pdf"
         className="visually-hidden"
         tabIndex={-1}
-        disabled={disabled}
         onChange={(event) => {
           handleFiles(event.target.files);
           event.target.value = ''; // pozwala wybrać ten sam plik ponownie

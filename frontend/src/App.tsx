@@ -52,6 +52,7 @@ export default function App() {
 
       <main id="main" className="layout">
         <div className="layout__main">
+          {state.status === 'empty' && <AiNotice />}
           {!busy && (
             <UploadZone
               onFile={(file) => void start(file)}
@@ -64,8 +65,6 @@ export default function App() {
               {rejection}
             </p>
           )}
-          {state.status === 'empty' && <AiNotice />}
-
           {state.status === 'empty' && <EmptyState />}
           {state.status === 'processing' && (
             <ProcessingState

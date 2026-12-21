@@ -9,7 +9,7 @@ export const messages = {
   dropTitle: 'Upuść plik PDF tutaj',
   dropOr: 'lub',
   dropButton: 'Wybierz plik z dysku',
-  dropHint: `Tylko PDF, maksymalnie ${MAX_FILE_MB} MB. Skany są odczytywane przez OCR.`,
+  dropHint: `Tylko PDF, maksymalnie ${MAX_FILE_MB} MB. Skany są odczytywane przez OCR. Treść trafi do analizy w Google Gemini.`,
   dropActive: 'Upuść, aby przeanalizować',
 
   aiNoticeTitle: 'Twój plik trafi do zewnętrznego API AI',
@@ -57,6 +57,7 @@ export const messages = {
   historyTitle: 'Ostatnie analizy',
   historyEmpty: 'Historia jest pusta. Wyniki zapisują się tylko w tej przeglądarce.',
   historyClear: 'Wyczyść historię',
+  historyClearConfirm: 'Usunąć wszystkie zapisane analizy? Tej operacji nie można cofnąć.',
   historyRemove: 'Usuń z historii',
   fromHistory: 'Wynik z historii',
 } as const;

@@ -18,7 +18,13 @@ export function HistoryPanel({ entries, activeId, onOpen, onRemove, onClear }: P
           {messages.historyTitle}
         </h2>
         {entries.length > 0 && (
-          <button type="button" className="btn btn--link" onClick={onClear}>
+          <button
+            type="button"
+            className="btn btn--link"
+            onClick={() => {
+              if (window.confirm(messages.historyClearConfirm)) onClear();
+            }}
+          >
             {messages.historyClear}
           </button>
         )}

@@ -98,8 +98,8 @@ export function ResultView({ result, fromHistory }: Props) {
             {meta && meta.warnings.length > 0 && (
               <Card title="Uwagi" className="card--warning grid__wide">
                 <ul className="list">
-                  {meta.warnings.map((w) => (
-                    <li key={w}>{w}</li>
+                  {meta.warnings.map((w, i) => (
+                    <li key={`${i}-${w}`}>{w}</li>
                   ))}
                 </ul>
               </Card>
@@ -200,8 +200,8 @@ export function ResultView({ result, fromHistory }: Props) {
                 <p className="muted">Brak.</p>
               ) : (
                 <ul className="chips">
-                  {result.keywords.map((k) => (
-                    <li key={k} className="chip">
+                  {result.keywords.map((k, i) => (
+                    <li key={`${i}-${k}`} className="chip">
                       {k}
                     </li>
                   ))}
@@ -245,8 +245,8 @@ function ItemList({ items }: { items: string[] }) {
   if (items.length === 0) return <p className="muted">Brak.</p>;
   return (
     <ul className="list">
-      {items.map((item) => (
-        <li key={item}>{item}</li>
+      {items.map((item, i) => (
+        <li key={`${i}-${item}`}>{item}</li>
       ))}
     </ul>
   );
