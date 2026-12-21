@@ -1,0 +1,55 @@
+name: security
+
+# Na każdy push i PR (bez filtra ścieżek) oraz raz w tygodniu: nowe CVE pojawiają się
+# także wtedy, gdy kod się nie zmienia.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: gitleaks (całe repozytorium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  pip-audit:
+    name: pip-audit (backend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: '3.14'
+      - name: Zależności produkcyjne z uv.lock
+        run: uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt
+      - name: pip-audit
+        run: uvx pip-audit -r requirements.txt --no-deps --disable-pip
+
+  npm-audit:
+    name: npm audit (frontend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm audit --audit-level=high
