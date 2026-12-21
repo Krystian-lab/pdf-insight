@@ -33,12 +33,18 @@ gcloud secrets add-iam-policy-binding gemini-api-key \
   --member="serviceAccount:pdf-insight-runtime@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role=roles/secretmanager.secretAccessor
 
-# Konto serwisowe dla GitHub Actions — minimalne role
+# Konto serwisowe dla GitHub Actions — role zawężone do tego, co robi deploy
 gcloud iam service-accounts create github-deployer
 SA="github-deployer@${PROJECT_ID}.iam.gserviceaccount.com"
-for ROLE in roles/run.admin roles/artifactregistry.writer roles/iam.serviceAccountUser; do
-  gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:$SA" --role=$ROLE
-done
+RUNTIME_SA="pdf-insight-runtime@${PROJECT_ID}.iam.gserviceaccount.com"
+# run.developer: tworzy i aktualizuje usługi, ale nie zmienia ich uprawnień (to robi run.admin)
+gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:$SA" --role=roles/run.developer
+# push obrazów tylko do jednego rejestru
+gcloud artifacts repositories add-iam-policy-binding pdf-insight --location=$REGION \
+  --member="serviceAccount:$SA" --role=roles/artifactregistry.writer
+# „działanie jako” wyłącznie konto runtime, a nie każde konto w projekcie (np. domyślne z rolą Editor)
+gcloud iam service-accounts add-iam-policy-binding $RUNTIME_SA \
+  --member="serviceAccount:$SA" --role=roles/iam.serviceAccountUser
 
 # Workload Identity Federation — ufamy TYLKO temu repozytorium
 gcloud iam workload-identity-pools create github --location=global
@@ -46,7 +52,7 @@ gcloud iam workload-identity-pools providers create-oidc github-oidc \
   --location=global --workload-identity-pool=github \
   --issuer-uri="https://token.actions.githubusercontent.com" \
   --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
-  --attribute-condition="assertion.repository == '${REPO}'"
+  --attribute-condition="assertion.repository == '${REPO}' && assertion.ref == 'refs/heads/main'"
 gcloud iam service-accounts add-iam-policy-binding $SA \
   --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/${REPO}"
@@ -74,6 +80,9 @@ Settings → Pages → Source: **GitHub Actions**.
 
 ## Kolejność pierwszego wdrożenia
 
-1. Push → workflow `backend` wdraża API → skopiuj URL z logu kroku *Smoke test* lub z konsoli Cloud Run.
+1. Push → workflow `backend` wdraża API. Deployer nie może zmieniać uprawnień usługi, więc
+   publiczny dostęp włączasz raz, ręcznie, kontem właściciela:
+   `gcloud run services add-iam-policy-binding pdf-insight-api --region=$REGION --member=allUsers --role=roles/run.invoker`.
+   Potem skopiuj URL z konsoli Cloud Run (lub z logu kroku *Smoke test* przy kolejnym wdrożeniu).
 2. Ustaw `VITE_API_URL` → uruchom ręcznie workflow `frontend` (Actions → frontend → Run workflow).
 3. Otwórz `https://krystian-lab.github.io/pdf-insight/` i wgraj PDF.

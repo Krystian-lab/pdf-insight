@@ -76,7 +76,6 @@ jobs:
           gcloud run deploy pdf-insight-api \
             --image "$IMAGE" \
             --region "${{ vars.GCP_REGION }}" \
-            --allow-unauthenticated \
             --service-account "pdf-insight-runtime@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com" \
             --cpu 2 --memory 1Gi --cpu-boost \
             --concurrency 4 --min-instances 0 --max-instances 2 \
