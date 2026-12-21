@@ -1,9 +1,7 @@
-"""Deterministyczne porządkowanie odpowiedzi modelu — potok niezależnych kroków (Pipeline).
+"""Deterministyczne porządkowanie odpowiedzi modelu: tu kod, a nie model, ma ostatnie słowo.
 
-Każdy krok to funkcja (analiza, kontekst) → nowa analiza; jedynym efektem ubocznym jest
-dopisanie ostrzeżenia do kontekstu. Kolejność jest jawna w PIPELINE, a każdy krok ma osobny
-test. Model językowy bywa niedokładny; ten potok to miejsce, w którym kod — nie model — ma
-ostatnie słowo.
+Trzy funkcje (analiza, kontekst) → nowa analiza, wołane po kolei; jedynym efektem ubocznym jest
+dopisanie ostrzeżenia do kontekstu. Każda ma osobny test.
 """
 
 import logging

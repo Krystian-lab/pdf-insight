@@ -90,8 +90,9 @@ def dedupe_amounts(amounts: Iterable[Amount]) -> list[Amount]:
 
 
 def dedupe_dates(dates: Iterable[DateItem], limit: int | None = None) -> list[DateItem]:
-    """Usuwa duplikaty, zostawia `limit` pierwszych dat w kolejności od modelu (najważniejsze),
-    a dopiero potem sortuje chronologicznie — inaczej limit odcinałby późne, kluczowe terminy."""
+    """Usuwa duplikaty, zostawia `limit` pierwszych dat w kolejności zwróconej przez model (nie
+    prosimy go o ranking), a dopiero potem sortuje chronologicznie. Sortowanie przed limitem
+    zawsze odcinałoby najpóźniejsze terminy, np. zmienione aneksem na końcu dokumentu."""
     seen: set[tuple[str, str]] = set()
     out: list[DateItem] = []
     for d in dates:

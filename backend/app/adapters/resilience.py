@@ -1,4 +1,4 @@
-"""Dekoratory portu JsonGenerator: odporność na awarie dostawcy, bez wiedzy o konkretnym SDK."""
+"""Opakowania JsonGenerator: odporność na awarie dostawcy, bez wiedzy o konkretnym SDK."""
 
 import asyncio
 import logging
@@ -15,7 +15,7 @@ TRANSIENT_STATUSES = frozenset({500, 503})
 
 
 class ResilientGenerator:
-    """Decorator: główny model → jedno ponowienie przy przeciążeniu → model zapasowy.
+    """Główny model → jedno ponowienie przy przeciążeniu → model zapasowy.
 
     Ma ten sam interfejs co dekorowany generator, więc reszta aplikacji nie wie, że istnieje.
 
@@ -55,7 +55,7 @@ class ResilientGenerator:
 
 
 class UnavailableGenerator:
-    """Null Object: używany, gdy brak klucza API. Aplikacja startuje (health, CORS, limity
+    """Używany, gdy brak klucza API. Aplikacja startuje (health, CORS, limity
     działają), a każda analiza kończy się czytelnym AI_UNAVAILABLE zamiast wyjątku."""
 
     async def generate(self, *, system: str, prompt: str, schema: JsonSchema) -> GeneratedText:
