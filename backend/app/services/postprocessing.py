@@ -70,9 +70,7 @@ def drop_ungrounded_dates(analysis: LlmAnalysis, ctx: Context) -> LlmAnalysis:
 PIPELINE: Sequence[Step] = (dedupe_lists, flag_ungrounded_amounts, drop_ungrounded_dates)
 
 
-def postprocess(
-    analysis: LlmAnalysis, ctx: Context, steps: Sequence[Step] = PIPELINE
-) -> LlmAnalysis:
-    for step in steps:
+def postprocess(analysis: LlmAnalysis, ctx: Context) -> LlmAnalysis:
+    for step in PIPELINE:
         analysis = step(analysis, ctx)
     return analysis

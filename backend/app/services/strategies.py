@@ -25,9 +25,13 @@ from app.services.structured import StructuredLlm
 
 
 class _Overview(Protocol):
-    summary: str
-    keyPoints: list[str]
-    document: DocumentInfo
+    # Właściwości tylko do odczytu, bo modele domenowe są frozen.
+    @property
+    def summary(self) -> str: ...
+    @property
+    def keyPoints(self) -> list[str]: ...
+    @property
+    def document(self) -> DocumentInfo: ...
 
 
 def language_problems(result: _Overview) -> str | None:
