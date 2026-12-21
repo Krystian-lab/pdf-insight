@@ -37,9 +37,9 @@ Tesseract is not installed; CI installs it.
 ```
 backend/app/
   domain/    schema (Pydantic), errors, iso_codes, sentences, language, grounding, document
-  services/  ports.py (Protocols), analysis.py, strategies.py, structured.py,
+  services/  ports.py (Protocols), analysis.py, passes.py, structured.py,
              postprocessing.py, prompts.py, chunking.py
-  adapters/  gemini.py, resilience.py, tesseract.py, pdf_reader.py
+  adapters/  gemini.py, resilience.py, ocr.py (OcrEngine), tesseract.py, pdf_reader.py
   api/       routes.py, security.py, errors.py
   main.py    composition root: create_app(settings, generator_factory, ocr)
 ```
@@ -55,7 +55,9 @@ backend/app/
   size limit, is fine).
 - Domain models are `frozen=True`. Change them with `model_copy(update=...)`.
 - Post-processing steps in `PIPELINE` are functions `(analysis, ctx) -> analysis`; their order
-  matters (limit dates before sorting). Every step has its own test.
+  matters (ungrounded dates are dropped before the 25-item limit). Every step has its own test.
+- `passes.py`: `single_pass` or `map_reduce`, chosen by one `if` in `analysis.py`. A fragment
+  that misses the map deadline is skipped with a warning (partial result, not `AI_TIMEOUT`).
 - Before adding a pattern or abstraction, check `docs/DESIGN.md` → "Czego świadomie nie ma".
   The task is one endpoint and one screen; prefer a function over a class.
 
@@ -84,7 +86,7 @@ frontend/src/
   `sentences.py` / `sentences.ts`; both test suites use the same example texts, so a change to
   one counter must be mirrored in the other).
 - The code, not the model, has the last word: amounts not found in the source text get a
-  warning, dates not found in the text are dropped, lists are capped at 25 items
+  warning, dates not found in the text are dropped, amounts and dates are capped at 25 items each
   (`MAX_ITEMS`).
 
 ## Working with the prompt (`services/prompts.py`)
@@ -93,6 +95,11 @@ frontend/src/
   document content into the system prompt.
 - Examples in the prompt must be generic. **Never copy wording, names or amounts from the
   brief's test PDF** into the prompt — it overfits and was already flagged in review.
+- One deliberate exception, kept after a measurement: the rules that put amounts changed by
+  annexes first and drop share capital first when there are more than 25 amounts. They target
+  a common Polish contract layout, not one file's wording; a generalised version lowered
+  "other amounts" from 86% to 73% (`docs/QUALITY.md`). Change them only with a broader
+  document set than the single test PDF.
 - A prompt change is accepted only with a measurement: from `backend/`, run
   `uv run python ../scripts/quality/evaluate.py <test.pdf> http://localhost:8000 3` before and
   after, and record the result in `docs/QUALITY.md`. Revert changes that make the metrics worse.

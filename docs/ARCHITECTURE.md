@@ -1,6 +1,6 @@
 # PDF Insight — architektura
 
-Bazuje na [REQUIREMENTS.md](REQUIREMENTS.md). Wzorce projektowe i zależności między warstwami: [DESIGN.md](DESIGN.md). Opisuje stan zgodny z kodem; odstępstwa od pierwotnego planu są zaznaczone w tekście.
+Bazuje na [REQUIREMENTS.md](REQUIREMENTS.md). Układ kodu i decyzje projektowe: [DESIGN.md](DESIGN.md). Opisuje stan zgodny z kodem; odstępstwa od pierwotnego planu są zaznaczone w tekście.
 
 ---
 
@@ -49,13 +49,13 @@ pdf-insight/
 │   │   ├── config.py       — pydantic-settings (env)
 │   │   ├── api/            — HTTP: routes.py (endpointy), security.py (Origin, limity,
 │   │   │                     nagłówki), errors.py (jeden format błędów)
-│   │   ├── services/       — logika aplikacji, zależna tylko od portów:
-│   │   │                     ports.py (Protocol: JsonGenerator, OcrEngine, PdfReader),
-│   │   │                     analysis.py (przypadek użycia), strategies.py (single-pass /
+│   │   ├── services/       — logika analizy, bez SDK i HTTP:
+│   │   │                     ports.py (Protocol: JsonGenerator, PdfReader),
+│   │   │                     analysis.py (przebieg żądania), passes.py (jedno wywołanie /
 │   │   │                     map-reduce), structured.py (JSON → Pydantic + ponowienie),
-│   │   │                     postprocessing.py (potok kroków), prompts.py, chunking.py
+│   │   │                     postprocessing.py (trzy kroki), prompts.py, chunking.py
 │   │   ├── adapters/       — świat zewnętrzny: gemini.py, resilience.py (retry/fallback),
-│   │   │                     tesseract.py, pdf_reader.py (PyMuPDF)
+│   │   │                     ocr.py (OcrEngine), tesseract.py, pdf_reader.py (PyMuPDF)
 │   │   └── domain/         — modele i reguły bez I/O: schema.py (kontrakt wyniku), errors.py,
 │   │                         document.py, grounding.py (kwoty/daty w tekście), sentences.py,
 │   │                         language.py, iso_codes.py
@@ -136,7 +136,7 @@ flowchart TD
   - Obraz Dockera: `apt install tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng` (+~40 MB, cold start nieco dłuższy — łagodzi go rozgrzewanie z §5).
 - **`fileName` i `pages`** nadpisuje kod (z uploadu i PyMuPDF) — model ich nie ustala.
 - **Map-reduce (F-08)** — w MAP model wyciąga tylko listy (entities, amounts, dates, keywords) + 2–3 zdania streszczenia fragmentu. Listy scalane są **deterministycznie w kodzie** (deduplikacja), a REDUCE (LLM) dostaje tylko streszczenia fragmentów → mniej tokenów, mniej halucynacji. Fragmenty cięte na granicach stron.
-- **Budżet czasu** — jeden termin 28 s na całe żądanie (odczyt, OCR do 12 s i wszystkie wywołania modelu, po 20 s każde); po nim `AI_TIMEOUT`, więc wynik albo błąd jest zawsze przed 30 s; `thinking_level=minimal`. Zmierzone na pliku testowym: Flash-Lite 5–8 s, Flash ~23 s → model główny to Flash-Lite.
+- **Budżet czasu** — jeden termin 28 s na całe żądanie (odczyt, OCR do 12 s i wszystkie wywołania modelu, każde najwyżej 20 s i nie dłużej niż pozostały czas); w map-reduce fragmenty, które nie zdążą na 8 s przed terminem, są pomijane z ostrzeżeniem, a po terminie jest `AI_TIMEOUT`, więc wynik albo błąd jest zawsze przed 30 s; `thinking_level=minimal`. Zmierzone na pliku testowym: Flash-Lite 5–8 s, Flash ~23 s → model główny to Flash-Lite.
 
 ### Walidacja (F-04) — dwie warstwy
 
@@ -195,7 +195,7 @@ stateDiagram-v2
     success --> success: wybór z historii
 ```
 
-- **processing** — etapy „Wysyłanie pliku…" (postęp uploadu przez `XMLHttpRequest`) → „Analiza AI…" z licznikiem sekund; `aria-live="polite"`; anulowanie (`AbortController`).
+- **processing** — etapy „Wysyłanie pliku…" (postęp uploadu przez `XMLHttpRequest`) → „Analiza AI…" z licznikiem sekund; etap ogłasza stały region `role="status"` w `App.tsx` (region dodany razem z widokiem nie byłby odczytany); anulowanie (`AbortController`).
 - Ponowna walidacja Zod odpowiedzi backendu — frontend **nie ufa** backendowi (wymóg „walidowany przed wyświetleniem").
 - Walidacja pliku przed wysłaniem: rozszerzenie/MIME, sygnatura `%PDF-` w pierwszym 1 KB (specyfikacja PDF dopuszcza bajty przed nagłówkiem), ≤ 10 MB.
 
@@ -207,7 +207,9 @@ Karty: **Dokument** (typ, tytuł, data, język, strony, badge „OCR: str. 11"),
 
 ### UX / dostępność
 - Strefa drop przyjmuje przeciągnięty plik, a wybór z dysku otwiera `<button>`, który uruchamia ukryty `<input type="file" accept="application/pdf">` → działa Tab/Enter/Spacja; widoczny focus.
-- Mobile-first od 360 px (CSS Grid, jedna kolumna < 720 px). Bez biblioteki UI — jeden arkusz `styles.css` ze zmiennymi CSS (motyw jasny/ciemny), kontrast WCAG AA.
+- Mobile-first od 360 px (CSS Grid, jedna kolumna < 720 px). Bez biblioteki UI — jeden arkusz `styles.css` ze zmiennymi CSS (motyw jasny/ciemny), kontrast WCAG AA: tekst ≥ 4,5:1, obrys fokusu i obramowanie kontrolek (`--control-border`) ≥ 3:1.
+- Cel: WCAG 2.2 AA. Cała obsługa z klawiatury: skip link, zakładki wg WAI-ARIA APG (strzałki, Home/End, panel z fokusem), tabele przewijane w poziomie jako regiony z fokusem, fokus przenoszony na nagłówek wyniku i komunikat błędu, a po usunięciu wpisu z historii na sąsiedni wpis zamiast na początek strony. Treść od modelu ma `lang` języka dokumentu (WCAG 3.1.2).
+- Sprawdzanie: `tests/a11y.test.tsx` uruchamia axe-core (reguły WCAG 2.0–2.2 A/AA) na każdym stanie interfejsu; `tests/contrast.test.ts` liczy kontrast tokenów z `styles.css` w obu motywach, bo axe w jsdom nie renderuje kolorów. Przejście klawiaturą sprawdzone ręcznie w przeglądarce.
 - Brak routingu (jeden ekran) → pułapka HashRouter/404 nie występuje.
 - Wszystkie teksty w `lib/messages.ts` (PL).
 - Zero `dangerouslySetInnerHTML` — reguła ESLint `react/no-danger` jako error.
@@ -221,7 +223,7 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 |---|---|
 | react 19, react-dom, zod | fastapi, uvicorn, python-multipart, pytesseract (+ binarka tesseract w obrazie) |
 | vite, typescript (strict + `noUncheckedIndexedAccess`) | pydantic v2, pydantic-settings |
-| vitest, @testing-library/react, jsdom | pymupdf ⚠ licencja AGPL — OK dla publicznego repo |
+| vitest, @testing-library/react, jsdom, axe-core | pymupdf ⚠ licencja AGPL — OK dla publicznego repo |
 | eslint (typescript-eslint strict, react-hooks, `no-console`, `@typescript-eslint/no-explicit-any`), prettier | google-genai, slowapi |
 | | pytest, ruff (lint+format), mypy |
 
@@ -244,7 +246,7 @@ Przy wejściu na stronę frontend wysyła `GET /api/health` → kontener Cloud R
 | Vitest — komponenty | stany empty / processing / error + „Ponów" / success (smoke) |
 | pytest — schema | te same fixtures co Vitest (kontrakt) |
 | pytest — pdf_reader (adapter) | PDF generowany w teście PyMuPDF: strona z tekstem, strona z samym obrazem tekstu → OCR zwraca oczekiwane słowa, PDF zaszyfrowany, przekroczony limit stron OCR |
-| pytest — serwis analizy, ResilientGenerator, potok | mock LLM: sukces, 1 zła odpowiedź → retry → OK, 2 złe → 502, 429/503 → ponowienie i model zapasowy, map-reduce scalanie, kroki post-processingu; OCR przez atrapę `FakeOcr` |
+| pytest — serwis analizy, ResilientGenerator, potok | mock LLM: sukces, 1 zła odpowiedź → retry → OK, 2 złe → 502, 429/503 → ponowienie i model zapasowy, map-reduce scalanie i częściowy wynik po terminie, kroki post-processingu; OCR przez atrapę `FakeOcr` |
 | pytest — API | 413, 415, CORS (obca domena odrzucona), rate limit 429 |
 | ręcznie (E2E) | plik testowy: T1–T9 z REQUIREMENTS.md §7; czas < 30 s na demo |
 

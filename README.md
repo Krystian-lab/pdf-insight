@@ -120,4 +120,4 @@ Wdrożenie (GCP + GitHub): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - Wyniki testów brzegowych (skany, 140 stron, puste/uszkodzone/zaszyfrowane pliki, błędne i łamane kwoty): [docs/EDGE_CASES.md](docs/EDGE_CASES.md).
 - PyMuPDF jest na licencji AGPL — w porządku dla publicznego repozytorium, wymagałoby uwagi w produkcie zamkniętym.
 
-Szczegóły: bezpieczeństwo — [docs/SECURITY.md](docs/SECURITY.md), jakość odpowiedzi AI — [docs/QUALITY.md](docs/QUALITY.md), warstwy kodu i wzorce — [docs/DESIGN.md](docs/DESIGN.md).
+Szczegóły: bezpieczeństwo — [docs/SECURITY.md](docs/SECURITY.md), jakość odpowiedzi AI — [docs/QUALITY.md](docs/QUALITY.md), układ kodu i decyzje — [docs/DESIGN.md](docs/DESIGN.md).
