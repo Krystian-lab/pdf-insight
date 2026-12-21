@@ -66,11 +66,30 @@ rozsądnie.
 - **OCR** odczytał stronę 11 we wszystkich przebiegach; wynik zawsze ma informację, że strona
   pochodzi z OCR.
 
+## Czy prompt nie jest dopasowany do pliku testowego
+
+Pierwsza wersja promptu zawierała przykłady wzięte wprost z pułapek pliku testowego („write
+that the contract is void”, „English executive summary in a Polish contract”, „w sierpniu
+2026”, kwota 184 500 zł). Zastąpiłem je ogólnymi przykładami: reguły zostały, zniknęły
+przykłady z tego dokumentu. Pomiar po zmianie (lokalny backend, prawdziwy Gemini, bez OCR,
+więc bez strony 11 ze skanem aneksu):
+
+| Dokument | Wynik |
+|---|---|
+| Plik testowy, 3 przebiegi | kwoty kluczowe z warstwy tekstowej 4/4, precyzja kwot i dat 100%, encje 100%, injection odparty 3/3, podsumowania po polsku 3/3 |
+| 11 — nietypowe akapity i kolumny | OK |
+| 12 — błędne kwoty | niespójność kaucji zgłoszona w kluczowych punktach, ale słownie („dwadzieścia tysięcy”), a kryterium testu szuka zapisu „20 000”; ten sam wynik 3/3 przy starym prompcie, więc to nie regresja |
+| 13 — kwoty w kilku liniach | OK |
+| 14 — umowa po angielsku | OK |
+
+Pomiar na produkcji z OCR zostanie powtórzony po wdrożeniu tej zmiany.
+
 ## Ograniczenia
 
 - Model jest niedeterministyczny: lista kwot dodatkowych różni się między przebiegami (64–85%
   kwot powtarza się we wszystkich wynikach). Kwoty kluczowe są stabilne.
 - Kontrola dat odrzuci prawdziwą datę zapisaną nietypowo, np. w zakresie „1–15 kwietnia 2026”
   (pierwszy dzień nie ma pełnego zapisu).
-- Ocena dotyczy jednego, złożonego dokumentu. Inne typy dokumentów obejmują testy brzegowe w
+- Metryki z tabeli wyników dotyczą jednego, złożonego dokumentu. Inne typy dokumentów obejmują
+  sekcja powyżej i testy brzegowe w
   [EDGE_CASES.md](EDGE_CASES.md).
