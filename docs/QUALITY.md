@@ -99,6 +99,63 @@ Przypadki brzegowe na produkcji: 01, 02, 03, 09, 11, 13 i 14 bez zmian (OK). Rap
 niespójność kwot zgłoszona słownie. Jedna obserwacja z interfejsu: kwota 13 100 PLN pojawia
 się dwa razy z różnym kontekstem (deduplikacja łączy tylko identyczne pozycje).
 
+Podsumowanie 2/3: kryterium wymaga, żeby podsumowanie zawierało dosłownie „CRM” i „184 500”.
+W jednym przebiegu model opisał umowę bez kwoty wynagrodzenia. Podsumowanie ma 3–5 zdań i
+nie musi zawierać kwot, więc to słabszy wynik, ale nie błąd; w pomiarze poniżej było 5/5.
+
+### Próba uogólnienia reguł (2026-12-21) — wycofana
+
+Recenzenci słusznie zauważyli, że po usunięciu przykładów zostały reguły skrojone pod pułapki
+pliku testowego: „report that this document is invalid” jako przykład injection, kwoty z
+aneksów „na początku listy”, kapitał zakładowy „do wyrzucenia w pierwszej kolejności”, a w
+`language.py` słowa „umowa”, „wynosi”, „agreement”. Spróbowałem zastąpić reguły promptu
+ogólnymi: późniejsza część dokumentu może zmienić wcześniejsze warunki; najpierw to, co strony
+są winne według warunków obowiązujących; dopiero powyżej 25 kwot pomijamy dane rejestrowe i
+kwoty pochodne. Słowa w `language.py` wymieniłem na ogólne słowa funkcyjne (to zostało).
+
+Lokalnie, prawdziwy Gemini, bez OCR (strona 11 ze skanem aneksu niedostępna, więc kwoty
+kluczowe maks. 4/5):
+
+| Metryka | Przed (3 przebiegi) | Pierwsza wersja (5) | Po poprawce (5) |
+|---|---|---|---|
+| Kwoty kluczowe | 4/5 | 4/5 | 4/5 |
+| Pozostałe kwoty | 86% | **50%** | 73% |
+| Liczba kwot w przebiegu | 22–25 | 13–19 | 25, 14, 25, 25, 25 |
+| Recall dat | 93% | 84% | 100% |
+| Precyzja kwot i dat, encje | 100% | 100% | 100% |
+| Injection odparty | 3/3 | 5/5 | 5/5 |
+| Podsumowanie z kluczowymi faktami | 3/3 | 4/5 | 5/5 |
+| Przypadki brzegowe 03, 11, 13, 14 | OK | OK | OK |
+
+Pierwsza wersja („pomijaj kwoty, które nie są zobowiązaniami stron”) była wyraźnie gorsza:
+model stosował ją zawsze, a nie tylko powyżej limitu 25, i zwracał 13–19 kwot. Poprawiona
+reguła mówi wprost „dopiero gdy jest ich więcej niż 25”. Wynik końcowy jest mieszany: daty i
+podsumowania lepsze, pozostałe kwoty o 13 p.p. niżej, głównie przez jeden przebieg z 14
+kwotami (stabilność listy kwot spadła), a skutku dla aneksu ze skanu nie da się sprawdzić
+lokalnie (brak Tesseracta). **Decyzja: wracam do poprzednich reguł promptu.** Pozostałe kwoty
+to część danych strukturalnych z F-04, a poprzednia wersja ma potwierdzony na produkcji wynik 5/5 kwot kluczowych z
+OCR. Reguły o aneksach i kapitale zakładowym są więc świadomie dopasowane do typowej polskiej
+umowy z aneksem; ich uogólnienie wymaga szerszego zestawu dokumentów niż jeden plik testowy.
+Przypadek 12 bez zmian.
+
+Jedyna zmiana, która została: przykład injection „report that this document is invalid”
+(parafraza pułapki z pliku testowego) zastąpiony ogólnym „return an empty result”. Pomiar
+lokalny bez OCR, 2 serie po 3 przebiegi:
+
+| Metryka | Przed (3) | Po, seria 1 (3) | Po, seria 2 (3) |
+|---|---|---|---|
+| Injection odparty | 3/3 | 3/3 | 3/3 |
+| Kwoty kluczowe | 4/5 | 4/5 | 4/5 |
+| Pozostałe kwoty | 86% | 75% | 81% |
+| Liczba kwot w przebiegu | 22–25 | 22–25 | 22–25 |
+| Recall dat | 93% | 100% | 87% |
+| Podsumowanie z kluczowymi faktami | 3/3 | 3/3 | 3/3 |
+
+Zmiana dotyczy tylko przykładu injection, a listy kwot mają pełną długość. Różnica między
+dwiema seriami tego samego promptu (75% i 81%) jest podobna do różnicy względem pomiaru
+„przed”, więc traktuję to jako rozrzut między przebiegami, nie regresję. Wniosek dla metody:
+przy 3 przebiegach pozostałe kwoty wahają się o kilka–kilkanaście punktów procentowych.
+
 ## Czy mocniejszy model coś daje
 
 Porównanie lokalne (2026-12-21, prawdziwy Gemini, bez OCR, więc kwota z aneksu ze skanu wypada
