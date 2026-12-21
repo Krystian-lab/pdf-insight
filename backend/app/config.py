@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # wszystkie wywołania modelu); po jego przekroczeniu klient dostaje AI_TIMEOUT, a nie czeka.
     llm_call_timeout_s: float = 20.0
     total_timeout_s: float = 28.0
+    # Map-reduce: tyle sekund z terminu zostaje na REDUCE; fragmenty, które nie zdążą wcześniej,
+    # są pomijane z ostrzeżeniem (częściowy wynik zamiast AI_TIMEOUT).
+    reduce_reserve_s: float = 8.0
 
     rate_limit_per_ip: str = "5/minute;30/day"
     global_daily_limit: int = 200

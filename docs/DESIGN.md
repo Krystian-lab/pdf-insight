@@ -12,16 +12,16 @@ flowchart LR
         R[routes.py] --- S[security.py] --- E[errors.py]
     end
     subgraph services["services — logika aplikacji"]
-        A[AnalysisService] --> ST[strategie] --> L[StructuredLlm]
+        A[AnalysisService] --> ST[passes: single_pass / map_reduce] --> L[StructuredLlm]
         A --> P[potok post-processingu]
-        PO{{ports.py<br/>JsonGenerator · OcrEngine · PdfReader}}
+        PO{{ports.py<br/>JsonGenerator · PdfReader}}
     end
     subgraph domain["domain — modele i reguły, bez I/O"]
         D[schema · grounding · sentences · language]
     end
     subgraph adapters["adapters — świat zewnętrzny"]
         G[GeminiGenerator] --> RG[ResilientGenerator]
-        T[TesseractOcr]
+        T[TesseractOcr] -.-> OC[ocr.py: OcrEngine]
         PDF[PyMuPdfReader]
     end
     M[main.py<br/>composition root] -.składa.-> api & services & adapters
@@ -35,7 +35,7 @@ implementują porty. Wszystko składa jedno miejsce: `main.py`.
 
 **Co to daje w praktyce:**
 
-- **Zmiana dostawcy LLM** to nowy adapter z metodą `generate()`. Prompty, walidacja, strategie
+- **Zmiana dostawcy LLM** to nowy adapter z metodą `generate()`. Prompty, walidacja, map-reduce
   i potok zostają bez zmian.
 - **Testy bez sieci i bez Tesseracta.** Logika OCR (odczyt skanu, niska pewność, nieudana
   strona, brak silnika) jest testowana atrapą `FakeOcr` na każdej maszynie. Testy z
@@ -49,8 +49,8 @@ implementują porty. Wszystko składa jedno miejsce: `main.py`.
 |---|---|---|
 | **Porty i adaptery + wstrzykiwanie zależności** | `services/ports.py`, `adapters/*`, `main.create_app` | Logika analizy nie zależy od SDK Google, Tesseracta ani PyMuPDF. Testy podają atrapy przez `create_app(settings, generator_factory, ocr)` zamiast `monkeypatch`, bez kontenera DI. |
 | **Decorator** | `adapters/resilience.py`: `ResilientGenerator` | Gemini zwracał 503 przy przeciążeniu i 404 dla niedostępnego modelu. Retry i model zapasowy owijają dowolny generator z tym samym interfejsem, a kolejność prób jest testowana bez sieci. Przekroczenie czasu celowo nie przełącza na wolniejszy model zapasowy, bo ten nie zmieściłby się w 28 s. |
-| **Strategy** | `services/strategies.py`: `SinglePass`, `MapReduce` | Plik testowy mieści się w jednym wywołaniu, a 140-stronicowy raport nie. Serwis nie wie, jak dokument jest dzielony. |
-| **Pipeline** | `services/postprocessing.py`: `PIPELINE` | Kolejność porządkowania wyniku miała znaczenie: sortowanie dat przed limitem wycinało kluczowe terminy (zob. [QUALITY.md](QUALITY.md)). Kroki są funkcjami w jawnej kolejności, każdy z osobnym testem. |
+| **Strategy** (jako dwie funkcje, bez klas) | `services/passes.py`: `single_pass`, `map_reduce` | Plik testowy mieści się w jednym wywołaniu, a 140-stronicowy raport nie. Wybór to jeden `if` po długości tekstu. Fragment, który nie zdąży przed terminem, jest pomijany z ostrzeżeniem: częściowy wynik zamiast `AI_TIMEOUT`. |
+| **Pipeline** | `services/postprocessing.py`: `PIPELINE` | Kolejność porządkowania wyniku miała znaczenie: daty bez pokrycia w tekście są odrzucane przed limitem 25 pozycji, a w `dedupe_dates` limit działa przed sortowaniem; inaczej wycinało to kluczowe terminy (zob. [QUALITY.md](QUALITY.md)). Kroki są funkcjami w jawnej kolejności, każdy z osobnym testem. |
 | **Maszyna stanów** (unia dyskryminowana + reducer) | `frontend/src/state/analysisMachine.ts` | Niemożliwe stany są nie do zapisania: nie ma wyniku bez wyniku ani „Ponów” bez pliku. Reducer to czysta funkcja testowana bez Reacta. |
 | **Repository** | `frontend/src/lib/history.ts` | Komponenty nie znają `localStorage`; walidacja Zod i obsługa przepełnienia magazynu są w jednym miejscu, a w testach magazynem jest pamięć. |
 

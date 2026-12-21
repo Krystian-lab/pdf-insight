@@ -1,4 +1,4 @@
-"""Przypadek użycia „przeanalizuj PDF" — fasada nad odczytem, strategią LLM i potokiem.
+"""Przypadek użycia „przeanalizuj PDF": odczyt, wywołania LLM, post-processing.
 
 Serwis zna tylko porty (PdfReader, JsonGenerator); konkretne adaptery dostaje w konstruktorze
 od composition root (app.main). Nie wie nic o HTTP — ten sam serwis obsłużyłby CLI czy kolejkę.
@@ -12,9 +12,9 @@ from app.domain.document import ExtractedPdf
 from app.domain.errors import AppError
 from app.domain.schema import AnalysisResult, FullDocumentInfo, Meta
 from app.services import chunking
+from app.services.passes import map_reduce, single_pass
 from app.services.ports import JsonGenerator, PdfReader
 from app.services.postprocessing import Context, postprocess
-from app.services.strategies import choose_strategy
 from app.services.structured import StructuredLlm
 
 
@@ -45,18 +45,33 @@ class AnalysisService:
                 f"{settings.max_text_chars:,} znaków.".replace(",", " ")
             )
 
-        strategy = choose_strategy(pages, settings)
+        text = chunking.build_text(pages)
+        parts = (
+            [text]
+            if len(text) <= settings.single_pass_max_chars
+            else chunking.split_into_chunks(pages, settings.chunk_chars)
+        )
+        # Jeden termin na całe żądanie: czas odczytu i OCR pomniejsza budżet dla modelu.
+        # asyncio.timeout przycina też każde pojedyncze wywołanie (adapter ma własne 20 s),
+        # więc wywołanie trwa najwyżej min(20 s, czas, który został).
+        deadline = started + settings.total_timeout_s
         try:
-            # Jeden termin na całe żądanie: czas odczytu i OCR pomniejsza budżet dla modelu.
-            remaining = settings.total_timeout_s - (time.monotonic() - started)
-            if remaining <= 0:
+            if deadline <= time.monotonic():
                 raise TimeoutError
-            async with asyncio.timeout(remaining):
-                analysis, model = await strategy.run(self._llm)
+            async with asyncio.timeout(deadline - time.monotonic()):
+                if len(parts) == 1:
+                    analysis, model = await single_pass(self._llm, text)
+                else:
+                    analysis, model, chunk_warnings = await map_reduce(
+                        self._llm,
+                        parts,
+                        max_parallel=settings.max_parallel_chunks,
+                        map_deadline=deadline - settings.reduce_reserve_s,
+                    )
+                    warnings.extend(chunk_warnings)
         except TimeoutError as exc:
             raise AppError("AI_TIMEOUT") from exc
 
-        warnings.extend(strategy.warnings)
         ctx = Context(source_text="\n".join(p.text for p in pages), warnings=warnings)
         analysis = postprocess(analysis, ctx)
 
@@ -71,7 +86,7 @@ class AnalysisService:
                 model=model,
                 ocrPages=extracted.ocr_pages,
                 skippedPages=extracted.skipped_pages,
-                chunks=strategy.chunks,
+                chunks=len(parts),
                 processingMs=int((time.monotonic() - started) * 1000),
                 warnings=ctx.warnings,
             ),
